@@ -1,0 +1,1288 @@
+diff --git a/android/app/build.gradle b/android/app/build.gradle
+index 5706c81..709f275 100644
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@ -108,7 +108,7 @@ android {
+         }
+         prod {
+             dimension "environment"
+-            applicationId "com.xstreaming"
++            applicationId "com.projetabox"
+         }
+     }
+     signingConfigs {
+diff --git a/android/app/src/main/java/com/xstreaming/MainApplication.java b/android/app/src/main/java/com/xstreaming/MainApplication.java
+index 67045fa..a4a02df 100644
+--- a/android/app/src/main/java/com/xstreaming/MainApplication.java
++++ b/android/app/src/main/java/com/xstreaming/MainApplication.java
+@@ -8,7 +8,6 @@ import com.facebook.react.ReactPackage;
+ import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint;
+ import com.facebook.react.defaults.DefaultReactNativeHost;
+ import com.facebook.soloader.SoLoader;
+-import com.umeng.commonsdk.UMConfigure;
+ 
+ import com.oney.WebRTCModule.WebRTCModuleOptions;
+ import com.oney.WebRTCModule.EglUtils;
+@@ -168,8 +167,6 @@ public class MainApplication extends Application implements ReactApplication {
+ 
+     options.audioDeviceModule = audioDeviceModuleBuilder.createAudioDeviceModule();
+ 
+-    UMConfigure.preInit(this,"66ab42a4192e0574e75249b9","XStreaming");
+-    UMConfigure.init(this, "66ab42a4192e0574e75249b9", "XStreaming", UMConfigure.DEVICE_TYPE_PHONE, "");
+     if (BuildConfig.IS_NEW_ARCHITECTURE_ENABLED) {
+       // If you opted-in for the New Architecture, we load the native entry point for this app.
+       DefaultNewArchitectureEntryPoint.load();
+diff --git a/android/app/src/main/res/values/strings.xml b/android/app/src/main/res/values/strings.xml
+index 65c9365..23ae61a 100644
+--- a/android/app/src/main/res/values/strings.xml
++++ b/android/app/src/main/res/values/strings.xml
+@@ -1,3 +1,3 @@
+ <resources>
+-    <string name="app_name">XStreaming</string>
++    <string name="app_name">ProjetaBox</string>
+ </resources>
+diff --git a/patches/react-native-paper+5.12.5.patch b/patches/react-native-paper+5.12.5.patch
+index 929e81c..1350c2c 100644
+--- a/patches/react-native-paper+5.12.5.patch
++++ b/patches/react-native-paper+5.12.5.patch
+@@ -2,7 +2,7 @@ diff --git a/node_modules/react-native-paper/src/components/SegmentedButtons/Seg
+ index 92623d2..fa41ada 100644
+ --- a/node_modules/react-native-paper/src/components/SegmentedButtons/SegmentedButtonItem.tsx
+ +++ b/node_modules/react-native-paper/src/components/SegmentedButtons/SegmentedButtonItem.tsx
+-@@ -270,7 +262,7 @@ const styles = StyleSheet.create({
++@@ -270,6 +270,6 @@ const styles = StyleSheet.create({
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 9,
+diff --git a/src/App.tsx b/src/App.tsx
+index 8e21930..fb167d1 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -43,7 +43,6 @@ import {
+   SETTINGS_CHANGED_EVENT,
+   Settings,
+ } from './store/settingStore';
+-import {saveServerData} from './store/serverStore';
+ import {findTitleByProductId} from './store/shortcutStore';
+ 
+ import customLightTheme from './theme/index';
+@@ -82,7 +81,6 @@ import ThanksScreen from './pages/Thanks';
+ import HistoryScreen from './pages/History';
+ import ServerScreen from './pages/Server';
+ import updater from './utils/updater';
+-import getServer from './utils/get-server';
+ import {
+   applyPrimaryColorToPaperTheme,
+   DEFAULT_THEME_PRIMARY_COLOR,
+@@ -215,7 +213,7 @@ const settingsTransitionSpec = {
+   },
+ };
+ 
+-const HomeBackgroundScreen = withPageBackground(HomeScreen);
++const HomeBackgroundScreen = withSolidPageBackground(HomeScreen);
+ const CloudBackgroundScreen = withPageBackground(CloudScreen);
+ const FriendsBackgroundScreen = withPageBackground(FriendsScreen);
+ const AchivementBackgroundScreen = withPageBackground(AchivementScreen);
+@@ -431,14 +429,6 @@ function App() {
+     }
+   }, [settings.bind_usb_device]);
+ 
+-  React.useEffect(() => {
+-    getServer().then((data: any) => {
+-      if (data && data.url && data.username && data.credential) {
+-        saveServerData(data);
+-      }
+-    });
+-  }, []);
+-
+   const primaryColor = normalizeHexColor(
+     settings.theme_primary_color,
+     DEFAULT_THEME_PRIMARY_COLOR,
+diff --git a/src/common/settings/others.ts b/src/common/settings/others.ts
+index 4bbaee6..92ed5f1 100644
+--- a/src/common/settings/others.ts
++++ b/src/common/settings/others.ts
+@@ -13,16 +13,6 @@ const others = [
+       {value: true, text: t('Enable')},
+     ],
+   },
+-  {
+-    name: 'check_update',
+-    type: 'radio',
+-    title: t('Auto check update'),
+-    description: t('Whether check XStreaming updates automatically'),
+-    data: [
+-      {value: true, text: t('Enable')},
+-      {value: false, text: t('Disable')},
+-    ],
+-  },
+   {
+     name: 'show_session_report',
+     type: 'radio',
+diff --git a/src/components/MsalAuth.tsx b/src/components/MsalAuth.tsx
+index 43a2e31..b8a9c4a 100644
+--- a/src/components/MsalAuth.tsx
++++ b/src/components/MsalAuth.tsx
+@@ -84,7 +84,9 @@ const MsalAuth: React.FC<Props> = ({data, onCancel}) => {
+       <QRCode
+         value={data.verification_uri}
+         size={200}
+-        color={theme.colors.primary}
++        color="#101820"
++        backgroundColor="#FFFFFF"
++        quietZone={14}
+       />
+ 
+       <View style={[styles.mt10, styles.mb10]}>
+diff --git a/src/languages/pt.ts b/src/languages/pt.ts
+index 9b7c0c8..a4e07a1 100644
+--- a/src/languages/pt.ts
++++ b/src/languages/pt.ts
+@@ -53,8 +53,8 @@ export default {
+     XalAuthFailDesc:
+       'Não foi possível verificar sua conta. Tente fazer login usando o código de autorização. Erro:',
+     'Loading...': 'Carregando...',
+-    'Start stream': 'Iniciar streaming',
+-    'Power on and start stream': 'Ligar e iniciar streaming',
++    'Start stream': 'Jogar no Xbox',
++    'Power on and start stream': 'Ligar Xbox e jogar',
+     'Start game': 'Iniciar jogo na nuvem',
+     'Local connect': 'Conexão local',
+     'Remote connect': 'Conexão remota',
+diff --git a/src/pages/Home.tsx b/src/pages/Home.tsx
+index 54d5001..5a44cce 100644
+--- a/src/pages/Home.tsx
++++ b/src/pages/Home.tsx
+@@ -5,7 +5,6 @@ import {
+   Alert,
+   Platform,
+   ScrollView,
+-  Dimensions,
+   useWindowDimensions,
+   SafeAreaView,
+   NativeModules,
+@@ -17,7 +16,6 @@ import {Button, Text, Portal, Modal, Card, useTheme} from 'react-native-paper';
+ import {useIsFocused} from '@react-navigation/native';
+ import RNRestart from 'react-native-restart';
+ import ConsoleItem from '../components/ConsoleItem';
+-import HomeItem from '../components/HomeItem';
+ import GamepadFooterHints, {
+   GamepadHintItem,
+ } from '../components/GamepadFooterHints';
+@@ -77,7 +75,6 @@ function HomeScreen({navigation, route}) {
+   const [currentConsoleId, setCurrentConsoleId] = React.useState('');
+   const [showUsbWarnModal, setShowUsbWarnShowModal] = React.useState(false);
+   const [showHarmonyModal, setShowHarmonyModal] = React.useState(false);
+-  const [numColumns, setNumColumns] = React.useState(2);
+   const [showLogin, setShowLogin] = React.useState(false);
+   const [showMsalLogin, setShowMsalLogin] = React.useState(false);
+   const [showMsal, setShowMsal] = React.useState(false);
+@@ -140,7 +137,16 @@ function HomeScreen({navigation, route}) {
+     }
+   }, [isFocused]);
+ 
+-  const {width, height} = useWindowDimensions();
++  const {width} = useWindowDimensions();
++  const numColumns = width >= 680 ? 2 : 1;
++  const [resolution, setResolution] = React.useState(getSettings().resolution);
++  const scrollRef = React.useRef<ScrollView>(null);
++
++  React.useEffect(() => {
++    if (isFocused) {
++      setResolution(getSettings().resolution);
++    }
++  }, [isFocused]);
+   const emptyConsoleCardStyle = React.useMemo(
+     () => [styles.emptyConsoleCard, theme.dark && styles.emptyConsoleCardDark],
+     [theme.dark],
+@@ -151,14 +157,6 @@ function HomeScreen({navigation, route}) {
+     log.info('Page loaded.');
+     SplashScreen.hide();
+ 
+-    const updateLayout = () => {
+-      const {width: w, height: h} = Dimensions.get('window');
+-      setNumColumns(w > h ? 4 : 2);
+-    };
+-
+-    updateLayout();
+-    const subscription = Dimensions.addEventListener('change', updateLayout);
+-
+     const unsubscribeNet = NetInfo.addEventListener((state: any) => {
+       setIsConnected(state.isConnected);
+     });
+@@ -193,7 +191,6 @@ function HomeScreen({navigation, route}) {
+     }, 500);
+ 
+     return () => {
+-      subscription?.remove();
+       unsubscribeNet();
+       clearTimeout(timer);
+     };
+@@ -502,9 +499,13 @@ function HomeScreen({navigation, route}) {
+         _consoles = await webApi.getConsoles();
+       }
+ 
+-      if (_consoles.length > 0) {
+-        setConsoles(_consoles);
+-      }
++      setConsoles(_consoles);
++      saveConsolesData({consoles: _consoles});
++    } catch {
++      Alert.alert(
++        t('Error'),
++        'Não foi possível atualizar a lista de consoles.',
++      );
+     } finally {
+       setLoading(false);
+     }
+@@ -570,20 +571,62 @@ function HomeScreen({navigation, route}) {
+     });
+   };
+ 
+-  // Focus navigation state for gamepad / TV remote
+   const [isGamepadActive, setIsGamepadActive] = useGamepadActiveState();
++  const showFocus = isGamepadActive || Platform.isTV;
++  const scrollOffset = React.useRef(0);
++  const consoleLayouts = React.useRef<{y: number; height: number}[]>([]);
++  const consoleListOffset = React.useRef(0);
++  const viewportHeight = React.useRef(0);
+   const [focusedSection, setFocusedSection] = React.useState<
+-    'consoles' | 'refresh' | 'more'
+-  >('more');
+-  const [focusedIndex, setFocusedIndex] = React.useState<number>(0);
++    'consoles' | 'actions'
++  >(consoles.length ? 'consoles' : 'actions');
++  const [focusedIndex, setFocusedIndex] = React.useState(0);
++
++  React.useEffect(() => {
++    setFocusedSection(consoles.length ? 'consoles' : 'actions');
++    setFocusedIndex(0);
++  }, [consoles.length]);
+ 
+-  // Sync focusedSection when consoles change
+   React.useEffect(() => {
+-    if (consoles.length > 0 && focusedSection === 'refresh') {
+-      setFocusedSection('consoles');
+-      setFocusedIndex(0);
++    if (!showFocus) {
++      return;
++    }
++    if (focusedSection === 'actions') {
++      scrollRef.current?.scrollToEnd({animated: true});
++      return;
++    }
++
++    const item = consoleLayouts.current[focusedIndex];
++    if (item === undefined) {
++      return;
++    }
++    const offset = consoleListOffset.current + item.y;
++    if (
++      offset < scrollOffset.current ||
++      offset + item.height > scrollOffset.current + viewportHeight.current
++    ) {
++      scrollRef.current?.scrollTo({y: offset, animated: true});
+     }
+-  }, [consoles.length, focusedSection]);
++  }, [focusedSection, focusedIndex, showFocus]);
++
++  const actions = [
++    {label: 'Atualizar consoles', run: handleRefreshConsoles},
++    {
++      label:
++        resolution === 1081
++          ? 'Qualidade · Alta'
++          : resolution === 1080
++          ? 'Qualidade · Full HD'
++          : 'Qualidade · 720p',
++      run: () => {
++        const settings = getSettings();
++        const next = settings.resolution === 720 ? 1080 : 720;
++        saveSettings({...settings, resolution: next});
++        setResolution(next);
++      },
++    },
++    {label: 'Configurações', run: () => navigation.navigate('Settings')},
++  ];
+ 
+   useGamepadNavigation({
+     enabled:
+@@ -596,80 +639,53 @@ function HomeScreen({navigation, route}) {
+       !showHarmonyModal &&
+       !sessionReport,
+     onRight: () => {
+-      if (focusedSection === 'consoles') {
+-        if (focusedIndex < consoles.length - 1) {
+-          setFocusedIndex(prev => prev + 1);
+-        }
+-      } else if (focusedSection === 'more') {
+-        if (focusedIndex < 2) {
+-          setFocusedIndex(prev => prev + 1);
+-        }
+-      }
+-    },
+-    onLeft: () => {
+-      if (focusedIndex > 0) {
+-        setFocusedIndex(prev => prev - 1);
+-      }
++      const limit =
++        focusedSection === 'actions' ? actions.length : consoles.length;
++      setFocusedIndex(index => Math.min(Math.max(0, limit - 1), index + 1));
+     },
++    onLeft: () => setFocusedIndex(index => Math.max(0, index - 1)),
+     onDown: () => {
+       if (focusedSection === 'consoles') {
+         if (focusedIndex + numColumns < consoles.length) {
+-          setFocusedIndex(prev => prev + numColumns);
++          setFocusedIndex(index => index + numColumns);
+         } else {
+-          setFocusedSection('more');
++          setFocusedSection('actions');
+           setFocusedIndex(0);
+         }
+-      } else if (focusedSection === 'refresh') {
+-        setFocusedSection('more');
+-        setFocusedIndex(0);
+       }
+     },
+     onUp: () => {
+-      if (focusedSection === 'more') {
+-        if (consoles.length > 0) {
+-          setFocusedSection('consoles');
+-          setFocusedIndex(0);
+-        } else {
+-          setFocusedSection('refresh');
+-          setFocusedIndex(0);
+-        }
+-      } else if (focusedSection === 'consoles') {
+-        if (focusedIndex >= numColumns) {
+-          setFocusedIndex(prev => prev - numColumns);
+-        }
++      if (focusedSection === 'actions' && consoles.length) {
++        setFocusedSection('consoles');
++        setFocusedIndex(0);
++      } else if (focusedSection === 'consoles' && focusedIndex >= numColumns) {
++        setFocusedIndex(index => index - numColumns);
+       }
+     },
+     onSelect: () => {
+-      if (focusedSection === 'consoles') {
+-        const item: any = consoles[focusedIndex];
+-        if (item) {
+-          handleStartStream(item.serverId);
+-        }
+-      } else if (focusedSection === 'refresh') {
+-        handleRefreshConsoles();
+-      } else if (focusedSection === 'more') {
+-        if (focusedIndex === 0) {
+-          navigation.navigate('Cloud');
+-        } else if (focusedIndex === 1) {
+-          navigation.navigate('Achivements');
+-        } else if (focusedIndex === 2) {
+-          navigation.navigate('Settings');
++      if (focusedSection === 'actions') {
++        actions[focusedIndex]?.run();
++      } else {
++        const selected = consoles[focusedIndex];
++        if (selected) {
++          if (
++            getSettings().power_on &&
++            selected.powerState === 'ConnectedStandby'
++          ) {
++            handlePoweronAndStream(selected.serverId);
++          } else {
++            handleStartStream(selected.serverId);
++          }
+         }
+       }
+     },
+     onActionX: () => {
+-      if (focusedSection === 'consoles') {
+-        const item: any = consoles[focusedIndex];
+-        if (item) {
+-          handlePoweronAndStream(item.serverId);
+-        }
+-      } else if (focusedSection === 'more' && focusedIndex === 0) {
+-        navigation.navigate('Cloud');
++      const selected = consoles[focusedIndex];
++      if (focusedSection === 'consoles' && selected) {
++        handlePoweronAndStream(selected.serverId);
+       }
+     },
+-    onBack: () => {
+-      BackHandler.exitApp();
+-    },
++    onBack: () => BackHandler.exitApp(),
+   });
+ 
+   // Focus navigation state for login buttons (when not logged in)
+@@ -863,11 +879,13 @@ function HomeScreen({navigation, route}) {
+   };
+ 
+   const handleMsalLogin = () => {
++    if (msalBtnLoading) {
++      return;
++    }
+     setMsalBtnLoading(true);
+     _authentication.current
+       .getMsalDeviceCode()
+       .then(data => {
+-        log.info('MSAL device code response:', data);
+         _authentication.current.doPollForDeviceCodeAuth(data.device_code);
+         setMsalData(data);
+         setShowMsalLogin(false);
+@@ -890,76 +908,44 @@ function HomeScreen({navigation, route}) {
+       });
+   };
+ 
+-  const renderLogin = () => {
+-    const isLoginFocused =
+-      (isGamepadActive || Platform.isTV) && focusedLoginBtn === 'login';
+-    const isSettingsFocused =
+-      (isGamepadActive || Platform.isTV) && focusedLoginBtn === 'settings';
+-
+-    return (
+-      <View style={styles.loginCard}>
+-        <Text style={styles.title}>{t('NoLogin')}</Text>
+-        <Button
+-          style={[
+-            styles.loginButton,
+-            isLoginFocused && styles.actionButtonFocused,
+-          ]}
+-          mode={isLoginFocused ? 'contained' : 'outlined'}
+-          buttonColor={isLoginFocused ? theme.colors.primary : undefined}
+-          textColor={isLoginFocused ? '#FFFFFF' : undefined}
+-          onPress={handleLogin}>
+-          &nbsp;{t('Login')}&nbsp;
+-        </Button>
+-
+-        <Button
+-          style={[
+-            styles.loginButton,
+-            styles.mt10,
+-            isSettingsFocused && styles.actionButtonFocused,
+-          ]}
+-          mode={isSettingsFocused ? 'contained' : 'text'}
+-          buttonColor={isSettingsFocused ? theme.colors.primary : undefined}
+-          textColor={isSettingsFocused ? '#FFFFFF' : undefined}
+-          onPress={() => navigation.navigate('Settings')}>
+-          &nbsp;{t('Settings')}&nbsp;
+-        </Button>
+-      </View>
+-    );
+-  };
+-
+-  const renderMsalLogin = () => {
+-    const isLoginFocused =
+-      (isGamepadActive || Platform.isTV) && focusedLoginBtn === 'login';
+-    const isSettingsFocused =
+-      (isGamepadActive || Platform.isTV) && focusedLoginBtn === 'settings';
+-
++  const renderSignIn = () => {
++    const isLoginFocused = showFocus && focusedLoginBtn === 'login';
++    const isSettingsFocused = showFocus && focusedLoginBtn === 'settings';
+     return (
+-      <View style={styles.loginCard}>
+-        <Button
+-          style={[
+-            styles.loginButton,
+-            isLoginFocused && styles.actionButtonFocused,
+-          ]}
+-          mode={isLoginFocused ? 'contained' : 'outlined'}
+-          buttonColor={isLoginFocused ? theme.colors.primary : undefined}
+-          textColor={isLoginFocused ? '#FFFFFF' : undefined}
+-          loading={msalBtnLoading}
+-          onPress={handleMsalLogin}>
+-          &nbsp;{t('AuthLogin')}&nbsp;
+-        </Button>
+-
+-        <Button
+-          style={[
+-            styles.loginButton,
+-            styles.mt10,
+-            isSettingsFocused && styles.actionButtonFocused,
+-          ]}
+-          mode={isSettingsFocused ? 'contained' : 'text'}
+-          buttonColor={isSettingsFocused ? theme.colors.primary : undefined}
+-          textColor={isSettingsFocused ? '#FFFFFF' : undefined}
+-          onPress={() => navigation.navigate('Settings')}>
+-          &nbsp;{t('Settings')}&nbsp;
+-        </Button>
++      <View style={styles.centerContainer}>
++        <View style={styles.loginCard}>
++          <Text accessibilityRole="header" style={styles.brand}>
++            ProjetaBox
++          </Text>
++          <Text style={styles.intro}>Jogue no projetor com seu Xbox.</Text>
++          <Text style={styles.instructions}>
++            {showMsalLogin
++              ? 'Gere um código e use seu celular para entrar com a mesma conta Microsoft do Xbox.'
++              : 'Entre com a mesma conta Microsoft que você usa no Xbox.'}
++          </Text>
++          <Button
++            mode="contained"
++            style={[
++              styles.loginButton,
++              isLoginFocused && styles.actionButtonFocused,
++            ]}
++            loading={msalBtnLoading}
++            disabled={msalBtnLoading}
++            onPress={showMsalLogin ? handleMsalLogin : handleLogin}>
++            {showMsalLogin
++              ? 'Gerar código para entrar'
++              : 'Entrar com a Microsoft'}
++          </Button>
++          <Button
++            mode={isSettingsFocused ? 'contained' : 'text'}
++            style={[
++              styles.loginButton,
++              isSettingsFocused && styles.actionButtonFocused,
++            ]}
++            onPress={() => navigation.navigate('Settings')}>
++            Configurações
++          </Button>
++        </View>
+       </View>
+     );
+   };
+@@ -974,11 +960,10 @@ function HomeScreen({navigation, route}) {
+     ) {
+       return null;
+     }
+-    if (showLogin) {
+-      return <View style={styles.centerContainer}>{renderLogin()}</View>;
+-    } else if (showMsalLogin) {
+-      return <View style={styles.centerContainer}>{renderMsalLogin()}</View>;
+-    } else if (showMsal) {
++    if (showLogin || showMsalLogin) {
++      return renderSignIn();
++    }
++    if (showMsal) {
+       return (
+         <View style={styles.centerContainer}>
+           <MsalAuth
+@@ -990,158 +975,96 @@ function HomeScreen({navigation, route}) {
+           />
+         </View>
+       );
+-    } else {
+-      return (
+-        <SafeAreaView
+-          style={styles.container}
+-          onTouchStart={() => {
+-            if (!Platform.isTV) setIsGamepadActive(false);
+-          }}>
+-          <ScrollView
+-            style={styles.scrollView}
+-            contentContainerStyle={[
+-              styles.scrollContent,
+-              (isGamepadActive || Platform.isTV) && {paddingBottom: 64},
+-            ]}>
+-            <View style={[styles.blockTitle]}>
+-              <Text variant="titleLarge" style={styles.blockTitleText}>
+-                {t('Consoles')}
+-              </Text>
+-            </View>
++    }
+ 
+-            {consoles.length > 0 ? (
+-              <View style={styles.consoleList}>
+-                <View style={styles.consoleGrid}>
+-                  {consoles.map((item: any, index: number) => {
+-                    const isItemFocused =
+-                      (isGamepadActive || Platform.isTV) &&
+-                      focusedSection === 'consoles' &&
+-                      focusedIndex === index;
+-                    return (
+-                      <View
+-                        key={item.serverId || index}
+-                        style={[
+-                          styles.consoleItem,
+-                          numColumns === 4
+-                            ? styles.listItemH
+-                            : styles.listItemV,
+-                          isItemFocused && {zIndex: 99, overflow: 'visible'},
+-                        ]}>
+-                        <ConsoleItem
+-                          isFocused={isItemFocused}
+-                          consoleItem={item}
+-                          onPress={() => handleStartStream(item.serverId)}
+-                          onPoweronStream={() =>
+-                            handlePoweronAndStream(item.serverId)
+-                          }
+-                          onPoweron={() => handlePower(item.serverId)}
+-                          onPoweroff={() => handlePower(item.serverId, true)}
+-                        />
+-                      </View>
+-                    );
+-                  })}
+-                </View>
+-              </View>
+-            ) : (
+-              <View style={styles.noConsoles}>
+-                <View style={emptyConsoleCardStyle}>
+-                  <Text style={styles.emptyConsoleDesc}>{t('NoConsoles')}</Text>
+-                  <View style={styles.emptyConsoleActions}>
+-                    <Button
+-                      mode={
+-                        (isGamepadActive || Platform.isTV) &&
+-                        focusedSection === 'refresh'
+-                          ? 'elevated'
+-                          : 'contained-tonal'
++    return (
++      <SafeAreaView style={styles.container}>
++        <ScrollView
++          ref={scrollRef}
++          contentContainerStyle={styles.scrollContent}
++          scrollEventThrottle={32}
++          onScroll={event => {
++            scrollOffset.current = event.nativeEvent.contentOffset.y;
++          }}
++          onLayout={event => {
++            viewportHeight.current = event.nativeEvent.layout.height;
++          }}>
++          <View style={styles.hero}>
++            <Text accessibilityRole="header" style={styles.brand}>
++              ProjetaBox
++            </Text>
++            <Text style={styles.intro}>Jogo remoto do Xbox</Text>
++          </View>
++          {consoles.length > 0 ? (
++            <View
++              style={styles.consoleGrid}
++              onLayout={event => {
++                consoleListOffset.current = event.nativeEvent.layout.y;
++              }}>
++              {consoles.map((item, index) => {
++                const isItemFocused =
++                  showFocus &&
++                  focusedSection === 'consoles' &&
++                  focusedIndex === index;
++                return (
++                  <View
++                    key={item.serverId}
++                    onLayout={event => {
++                      consoleOffsets.current[index] =
++                        event.nativeEvent.layout.y;
++                    }}
++                    style={[
++                      styles.consoleItem,
++                      {width: numColumns === 2 ? '50%' : '100%'},
++                      isItemFocused && styles.focusedItem,
++                    ]}>
++                    <ConsoleItem
++                      isFocused={isItemFocused}
++                      consoleItem={item}
++                      onPress={() => handleStartStream(item.serverId)}
++                      onPoweronStream={() =>
++                        handlePoweronAndStream(item.serverId)
+                       }
+-                      style={[
+-                        styles.emptyActionBtn,
+-                        (isGamepadActive || Platform.isTV) &&
+-                          focusedSection === 'refresh' &&
+-                          styles.actionButtonFocused,
+-                      ]}
+-                      onPress={handleRefreshConsoles}>
+-                      {t('Refresh')}
+-                    </Button>
++                      onPoweron={() => handlePower(item.serverId)}
++                      onPoweroff={() => handlePower(item.serverId, true)}
++                    />
+                   </View>
+-                </View>
+-              </View>
+-            )}
+-
+-            <View style={styles.blockTitle}>
+-              <Text variant="titleLarge" style={styles.blockTitleText}>
+-                {t('More')}
+-              </Text>
++                );
++              })}
+             </View>
+-
+-            <View style={styles.moreItems}>
+-              <View
+-                style={[
+-                  styles.moreItem,
+-                  {width: width > 600 ? '15%' : width / 2 - 40},
+-                  (isGamepadActive || Platform.isTV) &&
+-                    focusedSection === 'more' &&
+-                    focusedIndex === 0 && {zIndex: 99, overflow: 'visible'},
+-                ]}>
+-                <HomeItem
+-                  isFocused={
+-                    (isGamepadActive || Platform.isTV) &&
+-                    focusedSection === 'more' &&
+-                    focusedIndex === 0
+-                  }
+-                  title={t('Xcloud')}
+-                  icon={'google-controller'}
+-                  color={'#FFB900'}
+-                  onPress={() => navigation.navigate('Cloud')}
+-                />
+-              </View>
+-
+-              <View
+-                style={[
+-                  styles.moreItem,
+-                  {width: width > 600 ? '15%' : width / 2 - 40},
+-                  (isGamepadActive || Platform.isTV) &&
+-                    focusedSection === 'more' &&
+-                    focusedIndex === 1 && {zIndex: 99, overflow: 'visible'},
+-                ]}>
+-                <HomeItem
+-                  isFocused={
+-                    (isGamepadActive || Platform.isTV) &&
+-                    focusedSection === 'more' &&
+-                    focusedIndex === 1
+-                  }
+-                  title={t('Achivements')}
+-                  icon={'trophy'}
+-                  color={'#E81123'}
+-                  onPress={() => navigation.navigate('Achivements')}
+-                />
+-              </View>
+-
+-              <View
+-                style={[
+-                  styles.moreItem,
+-                  {width: width > 600 ? '15%' : width / 2 - 40},
+-                  (isGamepadActive || Platform.isTV) &&
+-                    focusedSection === 'more' &&
+-                    focusedIndex === 2 && {zIndex: 99, overflow: 'visible'},
+-                ]}>
+-                <HomeItem
+-                  isFocused={
+-                    (isGamepadActive || Platform.isTV) &&
+-                    focusedSection === 'more' &&
+-                    focusedIndex === 2
+-                  }
+-                  title={t('Settings')}
+-                  icon={'cog-outline'}
+-                  color={'#0078D7'}
+-                  onPress={() => navigation.navigate('Settings')}
+-                />
+-              </View>
++          ) : (
++            <View style={emptyConsoleCardStyle}>
++              <Text variant="titleLarge">Nenhum Xbox encontrado</Text>
++              <Text style={styles.instructions}>
++                No Xbox, abra Configurações › Dispositivos e conexões › Recursos
++                remotos e ative o recurso.
++              </Text>
++              <Text style={styles.instructions}>
++                Depois, atualize a lista com o Xbox ligado.
++              </Text>
+             </View>
+-          </ScrollView>
+-        </SafeAreaView>
+-      );
+-    }
++          )}
++          <View style={styles.actions}>
++            {actions.map(({label, run}, index) => {
++              const focused =
++                showFocus &&
++                focusedSection === 'actions' &&
++                focusedIndex === index;
++              return (
++                <Button
++                  key={index}
++                  accessibilityLabel={label}
++                  mode={focused ? 'contained' : 'outlined'}
++                  style={[styles.action, focused && styles.actionButtonFocused]}
++                  onPress={run}>
++                  {label}
++                </Button>
++              );
++            })}
++          </View>
++        </ScrollView>
++      </SafeAreaView>
++    );
+   };
+ 
+   return (
+@@ -1178,19 +1101,36 @@ function HomeScreen({navigation, route}) {
+ const styles = StyleSheet.create({
+   root: {
+     flex: 1,
+-    backgroundColor: 'transparent',
+   },
+   container: {
+     flex: 1,
+-    paddingTop: 40,
+-    backgroundColor: 'transparent',
+-  },
+-  scrollView: {
+-    flex: 1,
+-    backgroundColor: 'transparent',
+   },
+   scrollContent: {
+-    flexGrow: 1,
++    width: '100%',
++    maxWidth: 1080,
++    alignSelf: 'center',
++    paddingHorizontal: 32,
++    paddingTop: 36,
++    paddingBottom: 72,
++  },
++  hero: {
++    marginBottom: 24,
++  },
++  brand: {
++    fontSize: 38,
++    lineHeight: 46,
++    fontWeight: '700',
++    letterSpacing: -1,
++  },
++  intro: {
++    fontSize: 22,
++    marginTop: 4,
++    opacity: 0.9,
++  },
++  instructions: {
++    fontSize: 17,
++    lineHeight: 24,
++    opacity: 0.85,
+   },
+   centerContainer: {
+     flex: 1,
+@@ -1198,140 +1138,50 @@ const styles = StyleSheet.create({
+     alignItems: 'center',
+     padding: 20,
+   },
+-  title: {
+-    fontSize: 20,
+-    marginBottom: 10,
+-    textAlign: 'center',
+-  },
+   loginCard: {
+-    alignItems: 'center',
+-    justifyContent: 'center',
+     width: '100%',
+-    maxWidth: 360,
++    maxWidth: 560,
++    gap: 12,
++    alignItems: 'flex-start',
++    padding: 20,
+   },
+   loginButton: {
+-    minWidth: 200,
++    minWidth: 245,
+     borderRadius: 8,
+   },
+-  spinnerTextStyle: {
+-    color: '#107C10',
+-    textAlign: 'center',
+-  },
+-  menuWrap: {
+-    width: 250,
+-  },
+-  noConsoles: {
+-    paddingLeft: 20,
+-    paddingRight: 20,
+-    paddingBottom: 20,
+-  },
+   emptyConsoleCard: {
+-    borderRadius: 18,
+-    padding: 20,
+-    backgroundColor: 'rgba(255, 255, 255, 0.68)',
++    borderRadius: 16,
++    padding: 24,
++    gap: 12,
+     borderWidth: 1,
+-    borderColor: 'rgba(255, 255, 255, 0.56)',
+-    overflow: 'hidden',
+-    elevation: 4,
+-    shadowColor: '#000',
+-    shadowOffset: {
+-      width: 0,
+-      height: 10,
+-    },
+-    shadowOpacity: 0.12,
+-    shadowRadius: 24,
++    borderColor: '#83919A',
+   },
+   emptyConsoleCardDark: {
+-    backgroundColor: 'rgba(18, 20, 32, 0.84)',
+-    borderColor: 'rgba(255, 255, 255, 0.12)',
+-    shadowOpacity: 0.32,
+-  },
+-  emptyConsoleHeader: {
+-    width: 34,
+-    height: 34,
+-    borderRadius: 17,
+-    marginBottom: 10,
+-    alignItems: 'center',
+-    justifyContent: 'center',
+-    backgroundColor: 'rgba(16, 124, 16, 0.18)',
+-    borderWidth: 1,
+-    borderColor: 'rgba(16, 124, 16, 0.5)',
+-  },
+-  emptyConsoleMark: {
+-    color: '#8BC34A',
+-    fontWeight: '700',
+-    fontSize: 16,
+-    lineHeight: 18,
+-  },
+-  emptyConsoleTitle: {
+-    marginBottom: 8,
+-  },
+-  emptyConsoleDesc: {
+-    opacity: 0.88,
+-    lineHeight: 20,
+-    marginBottom: 14,
+-  },
+-  emptyConsoleActions: {
+-    flexDirection: 'row',
+-    justifyContent: 'flex-start',
+-  },
+-  emptyActionBtn: {
+-    marginRight: 10,
++    backgroundColor: '#15232B',
+   },
+   actionButtonFocused: {
+     borderWidth: 2,
+     borderColor: '#FFFFFF',
+-    elevation: 8,
+-    shadowColor: '#FFFFFF',
+-    shadowOpacity: 0.6,
+-  },
+-  consoleList: {
+-    paddingLeft: 10,
+-    paddingRight: 10,
+-    paddingBottom: 10,
+   },
+   consoleGrid: {
+     flexDirection: 'row',
+     flexWrap: 'wrap',
++    marginHorizontal: -8,
+   },
+-  listContainer: {},
+   consoleItem: {
+-    padding: 10,
++    padding: 8,
+   },
+-  listItemH: {
+-    width: '25%',
+-    justifyContent: 'center',
+-  },
+-  listItemV: {
+-    width: '50%',
+-    justifyContent: 'center',
+-  },
+-  blockTitle: {
+-    paddingLeft: 20,
+-    paddingRight: 10,
+-    paddingBottom: 10,
+-    marginBottom: 10,
++  focusedItem: {
++    zIndex: 1,
+   },
+-  blockTitleText: {
+-    paddingBottom: 3,
+-    borderBottomWidth: 1,
+-    borderColor: 'rgba(255, 255, 255, .1)',
+-  },
+-  moreItems: {
+-    paddingLeft: 20,
+-    paddingRight: 20,
+-    paddingBottom: 40,
++  actions: {
+     flexDirection: 'row',
+     flexWrap: 'wrap',
+-    justifyContent: 'flex-start',
+-  },
+-  moreItem: {
+-    width: '15%',
+-    marginRight: 20,
+-    marginBottom: 10,
++    gap: 12,
++    marginTop: 20,
+   },
+-  mt10: {
+-    marginTop: 10,
++  action: {
++    borderRadius: 8,
+   },
+ });
+ 
+diff --git a/src/store/settingStore.ts b/src/store/settingStore.ts
+index a2a272d..e8a41bf 100644
+--- a/src/store/settingStore.ts
++++ b/src/store/settingStore.ts
+@@ -110,9 +110,9 @@ export type Settings = {
+ };
+ 
+ const defaultSettings: Settings = {
+-  locale: 'en',
+-  locale_follow_system: true,
+-  resolution: 720,
++  locale: 'pt',
++  locale_follow_system: false,
++  resolution: 1080,
+   render_engine: 'native',
+   xhome_bitrate_mode: 'auto',
+   xhome_bitrate: 20,
+@@ -124,7 +124,7 @@ const defaultSettings: Settings = {
+   enable_audio_control: false,
+   enable_audio_rumble: false,
+   audio_rumble_threshold: 20,
+-  preferred_game_language: 'en-US',
++  preferred_game_language: 'pt-BR',
+   force_region_ip: '',
+   signaling_home_name: '',
+   signaling_cloud_name: '',
+@@ -136,7 +136,7 @@ const defaultSettings: Settings = {
+   vibration_mode: 'Native',
+   native_touch: false,
+   bind_usb_device: false,
+-  show_harmony_modal: true,
++  show_harmony_modal: false,
+   rumble_intensity: 3,
+   gamepad_kernal: 'Native',
+   dead_zone: 0.1,
+@@ -171,7 +171,7 @@ const defaultSettings: Settings = {
+   right_trigger_type: 0,
+   right_trigger_effects: [],
+   ipv6: false,
+-  check_update: true,
++  check_update: false,
+   power_on: false,
+   use_inner_turn_server: false,
+   server_url: '',
+@@ -196,10 +196,10 @@ const defaultSettings: Settings = {
+   fsr: false,
+   smart_frame_generation: false,
+   coop: false,
+-  use_msal_login: false,
++  use_msal_login: true,
+   enable_microphone: false,
+   debug: false,
+-  show_session_report: true,
++  show_session_report: false,
+   preview_features: false,
+ };
+ 
+@@ -245,8 +245,6 @@ export const getSettings = (): Settings => {
+   if (!settings) {
+     cachedSettings = {
+       ...defaultSettings,
+-      locale: getSystemLocale(),
+-      locale_follow_system: true,
+     };
+     return cachedSettings;
+   }
+@@ -280,8 +278,6 @@ export const getSettings = (): Settings => {
+   } catch {
+     cachedSettings = {
+       ...defaultSettings,
+-      locale: getSystemLocale(),
+-      locale_follow_system: true,
+     };
+     return cachedSettings;
+   }
+@@ -293,8 +289,6 @@ export const resetSettings = () => {
+   storage.set(STORE_KEY, JSON.stringify(defaultSettings));
+   cachedSettings = {
+     ...defaultSettings,
+-    locale: getSystemLocale(),
+-    locale_follow_system: true,
+   };
+   try {
+     DeviceEventEmitter.emit(SETTINGS_CHANGED_EVENT, cachedSettings);
+diff --git a/src/utils/debug.ts b/src/utils/debug.ts
+index bc40aa3..b88345e 100644
+--- a/src/utils/debug.ts
++++ b/src/utils/debug.ts
+@@ -2,6 +2,7 @@ import {logger, consoleTransport} from 'react-native-logs';
+ 
+ export const debugFactory = (namespace: string) => {
+   const config = {
++    enabled: __DEV__,
+     transport: consoleTransport,
+     transportOptions: {
+       colors: {
+diff --git a/src/xal/msal.ts b/src/xal/msal.ts
+index 0e334b2..f0fed16 100644
+--- a/src/xal/msal.ts
++++ b/src/xal/msal.ts
+@@ -72,7 +72,6 @@ export default class Msal {
+         },
+       )
+       .then(response => {
+-        console.log('Device code auth response:', response.data);
+         return response.data as DeviceCodeResponse;
+       })
+       .catch((error: any) => {
+@@ -409,11 +408,8 @@ export default class Msal {
+           gssvToken.data.Token as string,
+           'xgpuwebf2p',
+         );
+-      } catch (err) {
+-        console.log(
+-          'Failed to get xcloud streaming token, probably a non-supported country. Error:',
+-          err,
+-        );
++      } catch {
++        // Cloud streaming may be unavailable for this account or region.
+       }
+     }
+ 
+diff --git a/yarn.lock b/yarn.lock
+index 4ad8b68..151ad59 100644
+--- a/yarn.lock
++++ b/yarn.lock
+@@ -1713,27 +1713,6 @@ __metadata:
+   languageName: node
+   linkType: hard
+ 
+-"@eva-design/dss@npm:^2.2.0":
+-  version: 2.2.0
+-  resolution: "@eva-design/dss@npm:2.2.0"
+-  checksum: 10c0/22ffc50d684751fec24ec80424de6b2f19fc37c4666950940854520ddee79dd91b29ae64c4d74c8305d199108b78c026e336a12dc1c5334df4b249e7b126bc0f
+-  languageName: node
+-  linkType: hard
+-
+-"@eva-design/eva@npm:^2.2.0":
+-  version: 2.2.0
+-  resolution: "@eva-design/eva@npm:2.2.0"
+-  checksum: 10c0/7c212abdd066f254b670a4ad6f1f840ab46525506c120087937ab27685733d347067d0ebea21413fc41822ed7ef00a64f191150c5515113fe7f1b864808343bf
+-  languageName: node
+-  linkType: hard
+-
+-"@eva-design/processor@npm:^2.2.0":
+-  version: 2.2.0
+-  resolution: "@eva-design/processor@npm:2.2.0"
+-  checksum: 10c0/423b98b49db894e0f5962c24dcbdaacfa3abbca536ed529b10a1c3494574b0e2833dbe3f0d528d61846cc9e010570b5802943aaab430f07dae36ff666231adb4
+-  languageName: node
+-  linkType: hard
+-
+ "@hapi/hoek@npm:^9.0.0, @hapi/hoek@npm:^9.3.0":
+   version: 9.3.0
+   resolution: "@hapi/hoek@npm:9.3.0"
+@@ -3186,33 +3165,6 @@ __metadata:
+   languageName: node
+   linkType: hard
+ 
+-"@ui-kitten/components@npm:^5.3.1":
+-  version: 5.3.1
+-  resolution: "@ui-kitten/components@npm:5.3.1"
+-  dependencies:
+-    "@eva-design/dss": "npm:^2.2.0"
+-    "@eva-design/processor": "npm:^2.2.0"
+-    fecha: "npm:3.0.3"
+-    hoist-non-react-statics: "npm:^3.2.1"
+-    lodash.merge: "npm:^4.6.1"
+-  peerDependencies:
+-    react-native-svg: "*"
+-  checksum: 10c0/75aa765b265bf3b5d8e73da3e156956bd01c323634bb0a595abb8e1db1ad626638f67b744a05de4ec920988e60c2cf170a94d1e55489a127bfe31e3122f020fb
+-  languageName: node
+-  linkType: hard
+-
+-"@ui-kitten/eva-icons@npm:^5.3.1":
+-  version: 5.3.1
+-  resolution: "@ui-kitten/eva-icons@npm:5.3.1"
+-  dependencies:
+-    react-native-eva-icons: "npm:^1.3.1"
+-  peerDependencies:
+-    "@ui-kitten/components": 5.3.1
+-    react-native-svg: "*"
+-  checksum: 10c0/87a9de3cc5d54c1ca0d1f879c55dbf6bced23c2a316a26cd25c2e366bd22035dd1e20c098c5f12974ff98a138e3eba31929701d073bc9ac7aa4ff1d8ebaa4d16
+-  languageName: node
+-  linkType: hard
+-
+ "@ungap/structured-clone@npm:^1.2.0":
+   version: 1.2.0
+   resolution: "@ungap/structured-clone@npm:1.2.0"
+@@ -5392,13 +5344,6 @@ __metadata:
+   languageName: node
+   linkType: hard
+ 
+-"fecha@npm:3.0.3":
+-  version: 3.0.3
+-  resolution: "fecha@npm:3.0.3"
+-  checksum: 10c0/62c9f69f905788ff767c4784faabaf106d87e81670b3ab519d1d36af4fb32b7fe7882f2980e8d70de08e176c79b17231d5c1d9051908fa006723a5f9e9e41ca1
+-  languageName: node
+-  linkType: hard
+-
+ "file-entry-cache@npm:^6.0.1":
+   version: 6.0.1
+   resolution: "file-entry-cache@npm:6.0.1"
+@@ -5917,7 +5862,7 @@ __metadata:
+   languageName: node
+   linkType: hard
+ 
+-"hoist-non-react-statics@npm:^3.2.1, hoist-non-react-statics@npm:^3.3.0":
++"hoist-non-react-statics@npm:^3.3.0":
+   version: 3.3.2
+   resolution: "hoist-non-react-statics@npm:3.3.2"
+   dependencies:
+@@ -7352,7 +7297,7 @@ __metadata:
+   languageName: node
+   linkType: hard
+ 
+-"lodash.merge@npm:^4.6.1, lodash.merge@npm:^4.6.2":
++"lodash.merge@npm:^4.6.2":
+   version: 4.6.2
+   resolution: "lodash.merge@npm:4.6.2"
+   checksum: 10c0/402fa16a1edd7538de5b5903a90228aa48eb5533986ba7fa26606a49db2572bf414ff73a2c9f5d5fd36b31c46a5d5c7e1527749c07cbcf965ccff5fbdf32c506
+@@ -8016,13 +7961,6 @@ __metadata:
+   languageName: node
+   linkType: hard
+ 
+-"moment@npm:^2.30.1":
+-  version: 2.30.1
+-  resolution: "moment@npm:2.30.1"
+-  checksum: 10c0/865e4279418c6de666fca7786607705fd0189d8a7b7624e2e56be99290ac846f90878a6f602e34b4e0455c549b85385b1baf9966845962b313699e7cb847543a
+-  languageName: node
+-  linkType: hard
+-
+ "ms@npm:2.0.0":
+   version: 2.0.0
+   resolution: "ms@npm:2.0.0"
+@@ -8912,16 +8850,6 @@ __metadata:
+   languageName: node
+   linkType: hard
+ 
+-"react-native-eva-icons@npm:^1.3.1":
+-  version: 1.3.1
+-  resolution: "react-native-eva-icons@npm:1.3.1"
+-  peerDependencies:
+-    react: 16.5.0
+-    react-native-svg: ^9.4.0
+-  checksum: 10c0/f91983bb18ad615c4e7cfce1eaed5917ac00ecd13db4f72b4c9f755df5ea86084664c02b338c6f7ea6d361d87ad13cfbaff36f5dd30ce74dddfb0bb22a2bfa38
+-  languageName: node
+-  linkType: hard
+-
+ "react-native-gesture-handler@npm:^2.16.2":
+   version: 2.17.1
+   resolution: "react-native-gesture-handler@npm:2.17.1"
+@@ -10956,7 +10884,6 @@ __metadata:
+     "@babel/core": "npm:^7.20.0"
+     "@babel/preset-env": "npm:^7.20.0"
+     "@babel/runtime": "npm:^7.20.0"
+-    "@eva-design/eva": "npm:^2.2.0"
+     "@react-native-clipboard/clipboard": "npm:^1.16.3"
+     "@react-native-community/netinfo": "npm:^11.3.2"
+     "@react-native-community/slider": "npm:^4.5.2"
+@@ -10976,8 +10903,6 @@ __metadata:
+     "@types/react-test-renderer": "npm:^18.0.0"
+     "@types/sdp-transform": "npm:^2.15.0"
+     "@types/semver": "npm:^7"
+-    "@ui-kitten/components": "npm:^5.3.1"
+-    "@ui-kitten/eva-icons": "npm:^5.3.1"
+     axios: "npm:^1.7.2"
+     babel-jest: "npm:^29.2.1"
+     deepmerge: "npm:^4.3.1"
+@@ -10987,7 +10912,6 @@ __metadata:
+     ip-address: "npm:^9.0.5"
+     jest: "npm:^29.2.1"
+     metro-react-native-babel-preset: "npm:^0.76.9"
+-    moment: "npm:^2.30.1"
+     patch-package: "npm:^8.0.0"
+     prettier: "npm:^2.4.1"
+     react: "npm:18.2.0"

@@ -1,0 +1,143 @@
+import argparse
+import struct
+import zipfile
+import zlib
+from pathlib import Path
+
+
+UPSTREAM_PACKAGE = "com.xstreaming"
+PACKAGE = "com.projetabox"
+ICONS = {"u3": 48, "SD": 72, "jy": 96, "D2": 144, "CG": 192}
+
+
+def replace_once(data, old, new):
+    if len(old) != len(new) or data.count(old) != 1:
+        raise ValueError(f"Recurso inesperado no APK de base: {old!r}")
+    return data.replace(old, new, 1)
+
+
+def utf16_pool_string(text):
+    return struct.pack("<H", len(text)) + text.encode("utf-16le") + b"\0\0"
+
+
+def utf8_pool_string(text):
+    return bytes([len(text), len(text)]) + text.encode("ascii") + b"\0"
+
+
+def rename_manifest(data):
+    for suffix in ("", ".provider", ".fileprovider", ".androidx-startup"):
+        data = replace_once(
+            data,
+            utf16_pool_string(UPSTREAM_PACKAGE + suffix),
+            utf16_pool_string(PACKAGE + suffix),
+        )
+    return data
+
+
+def rename_resources(data):
+    data = replace_once(
+        data, utf8_pool_string("XStreaming"), utf8_pool_string("ProjetaBox")
+    )
+    return replace_once(
+        data,
+        UPSTREAM_PACKAGE.encode("utf-16le").ljust(256, b"\0"),
+        PACKAGE.encode("utf-16le").ljust(256, b"\0"),
+    )
+
+
+def disable_telemetry(path):
+    text = path.read_text(encoding="utf-8")
+    removed = [
+        line for line in text.splitlines(keepends=True)
+        if line.lstrip().startswith("invoke-static ")
+        and "Lcom/umeng/commonsdk/UMConfigure;" in line
+    ]
+    methods = {line.partition(";->")[2].partition("(")[0] for line in removed}
+    if len(removed) != 2 or methods != {"preInit", "init"}:
+        raise ValueError("Chamadas de telemetria inesperadas no APK de base")
+    for line in removed:
+        text = text.replace(line, "", 1)
+    path.write_text(text, encoding="utf-8")
+
+
+def png_chunk(kind, data):
+    return (
+        struct.pack(">I", len(data)) + kind + data
+        + struct.pack(">I", zlib.crc32(kind + data))
+    )
+
+
+def icon(size):
+    def pixel(x, y):
+        background = (13, 27, 33)
+        mint = (123, 235, 198)
+        screen = 0.19 <= x <= 0.81 and 0.24 <= y <= 0.68
+        inner_screen = 0.235 <= x <= 0.765 and 0.285 <= y <= 0.635
+        stand = (0.475 <= x <= 0.525 and 0.68 <= y <= 0.755
+                 or 0.38 <= x <= 0.62 and 0.745 <= y <= 0.79)
+        arrow = (0.41 <= x <= 0.63 and abs(y - 0.46) <= (0.63 - x) * 0.7)
+        if screen and not inner_screen or stand or arrow:
+            return mint
+        if inner_screen:
+            return (26, 53, 63)
+        return background
+
+    rows = bytearray()
+    for y in range(size):
+        rows.append(0)
+        for x in range(size):
+            colors = [
+                pixel((x + dx) / size, (y + dy) / size)
+                for dy in (0.25, 0.75) for dx in (0.25, 0.75)
+            ]
+            rows.extend(round(sum(values) / len(values)) for values in zip(*colors))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + png_chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+        + png_chunk(b"IDAT", zlib.compress(rows, 9))
+        + png_chunk(b"IEND", b"")
+    )
+
+
+def write_apk(base, bytecode, dex, output):
+    replacements = {
+        "assets/index.android.bundle": bytecode.read_bytes(),
+        "classes2.dex": dex.read_bytes(),
+        **{f"res/{name}.png": icon(size) for name, size in ICONS.items()},
+    }
+    with zipfile.ZipFile(base) as source, zipfile.ZipFile(output, "w") as target:
+        if not replacements.keys() <= set(source.namelist()):
+            raise ValueError("O APK de base não contém todos os recursos esperados")
+        for item in source.infolist():
+            name = item.filename
+            if name.upper() == "META-INF/MANIFEST.MF" or (
+                name.startswith("META-INF/")
+                and name.upper().endswith((".SF", ".RSA", ".DSA", ".EC"))
+            ):
+                continue
+            data = replacements[name] if name in replacements else source.read(item)
+            if name == "AndroidManifest.xml":
+                data = rename_manifest(data)
+            elif name == "resources.arsc":
+                data = rename_resources(data)
+            item.extra = b""
+            target.writestr(item, data)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    subcommands = parser.add_subparsers(dest="command", required=True)
+    telemetry = subcommands.add_parser("desativar-telemetria")
+    telemetry.add_argument("smali", type=Path)
+    package = subcommands.add_parser("montar")
+    for arg in ("base", "bytecode", "dex", "output"):
+        package.add_argument(arg, type=Path)
+    args = parser.parse_args()
+    if args.command == "desativar-telemetria":
+        disable_telemetry(args.smali)
+    else:
+        write_apk(args.base, args.bytecode, args.dex, args.output)
+
+
+if __name__ == "__main__":
+    main()
