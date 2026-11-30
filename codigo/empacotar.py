@@ -7,8 +7,8 @@ from pathlib import Path
 
 UPSTREAM_PACKAGE = "com.xstreaming"
 PACKAGE = "com.projetabox"
-VERSION_CODE = 2
-VERSION_NAME = "v1.0.1"
+VERSION_CODE = 3
+VERSION_NAME = "v1.0.2"
 ICONS = {"u3": 48, "SD": 72, "jy": 96, "D2": 144, "CG": 192}
 
 
@@ -93,6 +93,26 @@ def disable_telemetry(path):
     path.write_text(text, encoding="utf-8")
 
 
+def add_exit_report_method(path):
+    text = path.read_text(encoding="utf-8")
+    if "getProcessExitReport(" in text:
+        raise ValueError("O módulo já contém o método do histórico de fechamentos")
+    method = """
+.method public getProcessExitReport()Ljava/lang/String;
+    .locals 1
+    .annotation runtime Lcom/facebook/react/bridge/ReactMethod;
+        isBlockingSynchronousMethod = true
+    .end annotation
+
+    iget-object v0, p0, Lcom/xstreaming/FullScreenManager;->reactContext:Lcom/facebook/react/bridge/ReactApplicationContext;
+    invoke-static {v0}, Lcom/xstreaming/ProjetaBoxExitInfo;->read(Landroid/content/Context;)Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+.end method
+"""
+    path.write_text(text + "\n" + method, encoding="utf-8")
+
+
 def png_chunk(kind, data):
     return (
         struct.pack(">I", len(data)) + kind + data
@@ -132,14 +152,15 @@ def icon(size):
     )
 
 
-def write_apk(base, bytecode, dex, output):
+def write_apk(base, bytecode, dex, diagnostics_dex, output):
     replacements = {
         "assets/index.android.bundle": bytecode.read_bytes(),
         "classes2.dex": dex.read_bytes(),
         **{f"res/{name}.png": icon(size) for name, size in ICONS.items()},
     }
     with zipfile.ZipFile(base) as source, zipfile.ZipFile(output, "w") as target:
-        if not replacements.keys() <= set(source.namelist()):
+        source_files = set(source.namelist())
+        if not replacements.keys() <= source_files or "classes3.dex" in source_files:
             raise ValueError("O APK de base não contém todos os recursos esperados")
         for item in source.infolist():
             name = item.filename
@@ -155,6 +176,7 @@ def write_apk(base, bytecode, dex, output):
                 data = rename_resources(data)
             item.extra = b""
             target.writestr(item, data)
+        target.writestr("classes3.dex", diagnostics_dex.read_bytes(), zipfile.ZIP_DEFLATED)
 
 
 def main():
@@ -162,14 +184,18 @@ def main():
     subcommands = parser.add_subparsers(dest="command", required=True)
     telemetry = subcommands.add_parser("desativar-telemetria")
     telemetry.add_argument("smali", type=Path)
+    diagnostics = subcommands.add_parser("adicionar-diagnostico")
+    diagnostics.add_argument("smali", type=Path)
     package = subcommands.add_parser("montar")
-    for arg in ("base", "bytecode", "dex", "output"):
+    for arg in ("base", "bytecode", "dex", "diagnostics_dex", "output"):
         package.add_argument(arg, type=Path)
     args = parser.parse_args()
     if args.command == "desativar-telemetria":
         disable_telemetry(args.smali)
+    elif args.command == "adicionar-diagnostico":
+        add_exit_report_method(args.smali)
     else:
-        write_apk(args.base, args.bytecode, args.dex, args.output)
+        write_apk(args.base, args.bytecode, args.dex, args.diagnostics_dex, args.output)
 
 
 if __name__ == "__main__":

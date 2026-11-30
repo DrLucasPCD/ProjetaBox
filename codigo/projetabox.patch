@@ -1,5 +1,5 @@
 diff --git a/android/app/build.gradle b/android/app/build.gradle
-index 5706c81..7ee4892 100644
+index 5706c81..7812acf 100644
 --- a/android/app/build.gradle
 +++ b/android/app/build.gradle
 @@ -85,12 +85,12 @@ android {
@@ -7,13 +7,13 @@ index 5706c81..7ee4892 100644
      }
      defaultConfig {
 -        versionCode 1
-+        versionCode 2
++        versionCode 3
          minSdkVersion rootProject.ext.minSdkVersion
          targetSdkVersion rootProject.ext.targetSdkVersion
  //        applicationId "com.gamepass"
  //        versionCode 1999999999
 -        versionName "2.12.1"
-+        versionName "v1.0.1"
++        versionName "v1.0.2"
          ndk {
              abiFilters(*xstreamingTargetAbis)
          }
@@ -26,6 +26,22 @@ index 5706c81..7ee4892 100644
          }
      }
      signingConfigs {
+diff --git a/android/app/src/main/java/com/xstreaming/FullScreenManager.java b/android/app/src/main/java/com/xstreaming/FullScreenManager.java
+index 53c3e51..e82d34e 100644
+--- a/android/app/src/main/java/com/xstreaming/FullScreenManager.java
++++ b/android/app/src/main/java/com/xstreaming/FullScreenManager.java
+@@ -156,6 +156,11 @@ public class FullScreenManager extends ReactContextBaseJavaModule {
+         return range;
+     }
+ 
++    @ReactMethod(isBlockingSynchronousMethod = true)
++    public String getProcessExitReport() {
++        return ProjetaBoxExitInfo.read(reactContext);
++    }
++
+     @ReactMethod(isBlockingSynchronousMethod=true)
+     public WritableMap getDeviceInfos() {
+         WritableMap params = Arguments.createMap();
 diff --git a/android/app/src/main/java/com/xstreaming/MainApplication.java b/android/app/src/main/java/com/xstreaming/MainApplication.java
 index 67045fa..a4a02df 100644
 --- a/android/app/src/main/java/com/xstreaming/MainApplication.java
@@ -47,6 +63,91 @@ index 67045fa..a4a02df 100644
      if (BuildConfig.IS_NEW_ARCHITECTURE_ENABLED) {
        // If you opted-in for the New Architecture, we load the native entry point for this app.
        DefaultNewArchitectureEntryPoint.load();
+diff --git a/android/app/src/main/java/com/xstreaming/ProjetaBoxExitInfo.java b/android/app/src/main/java/com/xstreaming/ProjetaBoxExitInfo.java
+new file mode 100644
+index 0000000..be8ffce
+--- /dev/null
++++ b/android/app/src/main/java/com/xstreaming/ProjetaBoxExitInfo.java
+@@ -0,0 +1,79 @@
++package com.xstreaming;
++
++import android.app.ActivityManager;
++import android.app.ApplicationExitInfo;
++import android.content.Context;
++import android.os.Build;
++import java.text.DateFormat;
++import java.util.Date;
++
++public final class ProjetaBoxExitInfo {
++    private ProjetaBoxExitInfo() {}
++
++    public static String read(Context context) {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
++            return "Histórico disponível a partir do Android 11.";
++        }
++
++        ActivityManager manager = context.getSystemService(ActivityManager.class);
++        if (manager == null) {
++            return "O Android não disponibilizou o histórico do ProjetaBox.";
++        }
++
++        String packageName = context.getPackageName();
++        DateFormat dateFormat = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM);
++        StringBuilder report = new StringBuilder();
++        int shown = 0;
++        try {
++            for (ApplicationExitInfo exit : manager.getHistoricalProcessExitReasons(packageName, 0, 12)) {
++                int reason = exit.getReason();
++                if (!packageName.equals(exit.getProcessName())
++                        || reason == ApplicationExitInfo.REASON_PACKAGE_UPDATED) {
++                    continue;
++                }
++                if (shown++ > 0) {
++                    report.append("\n\n");
++                }
++                report.append(dateFormat.format(new Date(exit.getTimestamp())))
++                        .append("\n").append(label(reason))
++                        .append(" (código ").append(reason)
++                        .append(", status ").append(exit.getStatus()).append(")");
++                if (exit.getPss() > 0) {
++                    report.append("\nMemória do app: ").append(exit.getPss() / 1024).append(" MiB");
++                }
++                if (shown == 3) {
++                    break;
++                }
++            }
++        } catch (RuntimeException error) {
++            return "O Android não disponibilizou o histórico do ProjetaBox.";
++        }
++
++        return shown == 0 ? "Nenhum fechamento recente registrado pelo Android." : report.toString();
++    }
++
++    private static String label(int reason) {
++        switch (reason) {
++            case ApplicationExitInfo.REASON_LOW_MEMORY:
++                return "Memória insuficiente";
++            case ApplicationExitInfo.REASON_CRASH:
++                return "Falha do aplicativo";
++            case ApplicationExitInfo.REASON_CRASH_NATIVE:
++                return "Falha em código nativo";
++            case ApplicationExitInfo.REASON_ANR:
++                return "Aplicativo deixou de responder";
++            case ApplicationExitInfo.REASON_SIGNALED:
++                return "Processo encerrado por sinal do sistema";
++            case ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE:
++                return "Uso excessivo de recursos";
++            case ApplicationExitInfo.REASON_USER_REQUESTED:
++                return "Parada registrada como solicitada";
++            case ApplicationExitInfo.REASON_USER_STOPPED:
++                return "Processo encerrado ao parar o usuário Android";
++            case ApplicationExitInfo.REASON_EXIT_SELF:
++                return "Aplicativo encerrou o próprio processo";
++            default:
++                return "Encerramento registrado pelo Android";
++        }
++    }
++}
 diff --git a/android/app/src/main/res/values/strings.xml b/android/app/src/main/res/values/strings.xml
 index 65c9365..23ae61a 100644
 --- a/android/app/src/main/res/values/strings.xml
@@ -115,12 +216,12 @@ index 8e21930..fb167d1 100644
      DEFAULT_THEME_PRIMARY_COLOR,
 diff --git a/src/common/projetabox.ts b/src/common/projetabox.ts
 new file mode 100644
-index 0000000..10e1f1e
+index 0000000..2a8b426
 --- /dev/null
 +++ b/src/common/projetabox.ts
 @@ -0,0 +1,2 @@
 +export const PROJETABOX_AUTHOR_CREDIT = 'Desenvolvido por @DrLucasPCD';
-+export const PROJETABOX_VERSION = '1.0.1';
++export const PROJETABOX_VERSION = '1.0.2';
 diff --git a/src/common/settings/others.ts b/src/common/settings/others.ts
 index 4bbaee6..92ed5f1 100644
 --- a/src/common/settings/others.ts
@@ -172,6 +273,75 @@ index 9b7c0c8..a4e07a1 100644
      'Start game': 'Iniciar jogo na nuvem',
      'Local connect': 'Conexão local',
      'Remote connect': 'Conexão remota',
+diff --git a/src/pages/DeviceInfos.tsx b/src/pages/DeviceInfos.tsx
+index 117d60c..e41846d 100644
+--- a/src/pages/DeviceInfos.tsx
++++ b/src/pages/DeviceInfos.tsx
+@@ -21,14 +21,20 @@ function DeviceInfosScreen({navigation}: any) {
+   const [rumbing, setRumbing] = React.useState(false);
+   const rumblingRef = React.useRef(false);
+ 
++  const refresh = React.useCallback(() => {
++    setInfos({
++      ...FullScreenManager.getDeviceInfos(),
++      exitReport: FullScreenManager.getProcessExitReport?.(),
++    });
++  }, []);
++
+   React.useEffect(() => {
+-    const _infos = FullScreenManager.getDeviceInfos();
+-    setInfos(_infos);
++    refresh();
+ 
+     return () => {
+       GamepadManager.vibrate(0, 0, 0, 0, 0, 3);
+     };
+-  }, []);
++  }, [refresh]);
+ 
+   const cardStyle = {
+     backgroundColor: isDark
+@@ -47,6 +53,18 @@ function DeviceInfosScreen({navigation}: any) {
+     <ScrollView
+       style={styles.wrap}
+       contentContainerStyle={styles.contentContainer}>
++      {infos?.exitReport && (
++        <Card mode="contained" style={[styles.card, cardStyle]}>
++          <Card.Content>
++            <Text variant="titleLarge" style={{color: theme.colors.primary}}>
++              Últimos fechamentos do ProjetaBox
++            </Text>
++            <Text variant="bodyLarge" selectable style={styles.exitReport}>
++              {infos.exitReport}
++            </Text>
++          </Card.Content>
++        </Card>
++      )}
+       <Card mode="contained" style={[styles.card, cardStyle]}>
+         <Card.Content>
+           <Text
+@@ -85,10 +103,7 @@ function DeviceInfosScreen({navigation}: any) {
+             <Button
+               mode="contained"
+               compact
+-              onPress={() => {
+-                const _infos = FullScreenManager.getDeviceInfos();
+-                setInfos(_infos);
+-              }}>
++              onPress={refresh}>
+               {t('Refresh')}
+             </Button>
+           </View>
+@@ -227,6 +242,9 @@ const styles = StyleSheet.create({
+   contentContainer: {
+     padding: 16,
+   },
++  exitReport: {
++    marginTop: 12,
++  },
+   card: {
+     borderRadius: 18,
+     marginBottom: 16,
 diff --git a/src/pages/Home.tsx b/src/pages/Home.tsx
 index 54d5001..3deba77 100644
 --- a/src/pages/Home.tsx
