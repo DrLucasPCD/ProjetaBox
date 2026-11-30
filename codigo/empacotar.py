@@ -7,6 +7,8 @@ from pathlib import Path
 
 UPSTREAM_PACKAGE = "com.xstreaming"
 PACKAGE = "com.projetabox"
+VERSION_CODE = 2
+VERSION_NAME = "v1.0.1"
 ICONS = {"u3": 48, "SD": 72, "jy": 96, "D2": 144, "CG": 192}
 
 
@@ -24,14 +26,45 @@ def utf8_pool_string(text):
     return bytes([len(text), len(text)]) + text.encode("ascii") + b"\0"
 
 
-def rename_manifest(data):
+def update_version_code(data):
+    # Android binary XML stores android:versionCode in the root element attributes.
+    version_code_id = 0x0101021B
+    offset = 8
+    resource_ids = ()
+    while offset < len(data):
+        chunk_type, header_size, chunk_size = struct.unpack_from("<HHI", data, offset)
+        if not header_size <= chunk_size <= len(data) - offset or header_size < 8:
+            break
+        if chunk_type == 0x0180:
+            resource_ids = tuple(
+                value for (value,) in struct.iter_unpack(
+                    "<I", data[offset + header_size:offset + chunk_size]
+                )
+            )
+        if chunk_type == 0x0102:
+            start, size, count = struct.unpack_from("<HHH", data, offset + 24)
+            for index in range(count):
+                attr = offset + 16 + start + index * size
+                name = struct.unpack_from("<I", data, attr + 4)[0]
+                if name < len(resource_ids) and resource_ids[name] == version_code_id:
+                    value_type, value = struct.unpack_from("<BI", data, attr + 15)
+                    if value_type != 0x10 or value != 1:
+                        break
+                    return data[:attr + 16] + struct.pack("<I", VERSION_CODE) + data[attr + 20:]
+            break
+        offset += chunk_size
+    raise ValueError("versionCode inesperado no APK de base")
+
+
+def update_manifest(data):
     for suffix in ("", ".provider", ".fileprovider", ".androidx-startup"):
         data = replace_once(
             data,
             utf16_pool_string(UPSTREAM_PACKAGE + suffix),
             utf16_pool_string(PACKAGE + suffix),
         )
-    return data
+    data = replace_once(data, utf16_pool_string("2.12.1"), utf16_pool_string(VERSION_NAME))
+    return update_version_code(data)
 
 
 def rename_resources(data):
@@ -117,7 +150,7 @@ def write_apk(base, bytecode, dex, output):
                 continue
             data = replacements[name] if name in replacements else source.read(item)
             if name == "AndroidManifest.xml":
-                data = rename_manifest(data)
+                data = update_manifest(data)
             elif name == "resources.arsc":
                 data = rename_resources(data)
             item.extra = b""

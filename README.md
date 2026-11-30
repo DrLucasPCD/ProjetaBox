@@ -14,6 +14,8 @@ O HY310X projeta com resolução nativa de 1080p. A capacidade de decodificar ar
 
 Para baixar pelo **Downloader**, cole `https://github.com/DrLucasPCD/ProjetaBox/releases/latest/download/ProjetaBox.apk` no campo de endereço do app. [Baixar APK](https://github.com/DrLucasPCD/ProjetaBox/releases/latest/download/ProjetaBox.apk)
 
+Se você já tem o ProjetaBox instalado, abra o APK mais recente e escolha **Atualizar** para aproveitar a sessão e as configurações salvas.
+
 ## Análise e código-fonte
 
 Usei o REA 6.10.1 com JADX 0.7.1 para inspecionar estaticamente o APK base do XBPlay 4.46. O REA identificou o pacote `com.studio08.xbgamestream`, Android mínimo 7.0 (API 24), 24.056 classes e a integração com GeckoView. O XAPK fornecido traz a biblioteca nativa em um APK separado `config.armeabi_v7a.apk`. No manifest do APK base, a atividade principal declara `LAUNCHER`, sem `LEANBACK_LAUNCHER`. [REA](https://github.com/morluto/rea)

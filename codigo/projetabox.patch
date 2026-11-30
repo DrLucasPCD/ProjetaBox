@@ -1,7 +1,22 @@
 diff --git a/android/app/build.gradle b/android/app/build.gradle
-index 5706c81..709f275 100644
+index 5706c81..7ee4892 100644
 --- a/android/app/build.gradle
 +++ b/android/app/build.gradle
+@@ -85,12 +85,12 @@ android {
+         }
+     }
+     defaultConfig {
+-        versionCode 1
++        versionCode 2
+         minSdkVersion rootProject.ext.minSdkVersion
+         targetSdkVersion rootProject.ext.targetSdkVersion
+ //        applicationId "com.gamepass"
+ //        versionCode 1999999999
+-        versionName "2.12.1"
++        versionName "v1.0.1"
+         ndk {
+             abiFilters(*xstreamingTargetAbis)
+         }
 @@ -108,7 +108,7 @@ android {
          }
          prod {
@@ -150,7 +165,7 @@ index 9b7c0c8..a4e07a1 100644
      'Local connect': 'Conexão local',
      'Remote connect': 'Conexão remota',
 diff --git a/src/pages/Home.tsx b/src/pages/Home.tsx
-index 54d5001..5a44cce 100644
+index 54d5001..20dc904 100644
 --- a/src/pages/Home.tsx
 +++ b/src/pages/Home.tsx
 @@ -5,7 +5,6 @@ import {
@@ -662,8 +677,8 @@ index 54d5001..5a44cce 100644
 +                  <View
 +                    key={item.serverId}
 +                    onLayout={event => {
-+                      consoleOffsets.current[index] =
-+                        event.nativeEvent.layout.y;
++                      const {y, height} = event.nativeEvent.layout;
++                      consoleLayouts.current[index] = {y, height};
 +                    }}
 +                    style={[
 +                      styles.consoleItem,
