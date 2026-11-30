@@ -2,6 +2,8 @@
 
 Jogo remoto do seu Xbox One ou Series X|S direto no Android do projetor HY310X. O app abre em português, aceita o direcional do controle remoto nos menus e começa em Full HD (1920 × 1080). [Ficha do HY310X](https://www.magcubicbiz.com/product/fhd-1080p-series/hy310x-portable-led-projector/)
 
+Adaptação do XStreaming para o HY310X desenvolvida por @DrLucasPCD. [Perfil no GitHub](https://github.com/DrLucasPCD)
+
 ## Instalar e jogar
 
 1. Copie `ProjetaBox.apk` para um pendrive e abra o arquivo no gerenciador de arquivos do projetor. Se o Android pedir, permita que esse gerenciador instale o APK. O app requer Android 8.0 ou superior e inclui ARM de 32 e 64 bits.

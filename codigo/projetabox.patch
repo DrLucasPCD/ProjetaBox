@@ -113,6 +113,14 @@ index 8e21930..fb167d1 100644
    const primaryColor = normalizeHexColor(
      settings.theme_primary_color,
      DEFAULT_THEME_PRIMARY_COLOR,
+diff --git a/src/common/projetabox.ts b/src/common/projetabox.ts
+new file mode 100644
+index 0000000..10e1f1e
+--- /dev/null
++++ b/src/common/projetabox.ts
+@@ -0,0 +1,2 @@
++export const PROJETABOX_AUTHOR_CREDIT = 'Desenvolvido por @DrLucasPCD';
++export const PROJETABOX_VERSION = '1.0.1';
 diff --git a/src/common/settings/others.ts b/src/common/settings/others.ts
 index 4bbaee6..92ed5f1 100644
 --- a/src/common/settings/others.ts
@@ -165,7 +173,7 @@ index 9b7c0c8..a4e07a1 100644
      'Local connect': 'Conexão local',
      'Remote connect': 'Conexão remota',
 diff --git a/src/pages/Home.tsx b/src/pages/Home.tsx
-index 54d5001..20dc904 100644
+index 54d5001..3deba77 100644
 --- a/src/pages/Home.tsx
 +++ b/src/pages/Home.tsx
 @@ -5,7 +5,6 @@ import {
@@ -176,15 +184,16 @@ index 54d5001..20dc904 100644
    useWindowDimensions,
    SafeAreaView,
    NativeModules,
-@@ -17,7 +16,6 @@ import {Button, Text, Portal, Modal, Card, useTheme} from 'react-native-paper';
+@@ -17,7 +16,7 @@ import {Button, Text, Portal, Modal, Card, useTheme} from 'react-native-paper';
  import {useIsFocused} from '@react-navigation/native';
  import RNRestart from 'react-native-restart';
  import ConsoleItem from '../components/ConsoleItem';
 -import HomeItem from '../components/HomeItem';
++import {PROJETABOX_AUTHOR_CREDIT} from '../common/projetabox';
  import GamepadFooterHints, {
    GamepadHintItem,
  } from '../components/GamepadFooterHints';
-@@ -77,7 +75,6 @@ function HomeScreen({navigation, route}) {
+@@ -77,7 +76,6 @@ function HomeScreen({navigation, route}) {
    const [currentConsoleId, setCurrentConsoleId] = React.useState('');
    const [showUsbWarnModal, setShowUsbWarnShowModal] = React.useState(false);
    const [showHarmonyModal, setShowHarmonyModal] = React.useState(false);
@@ -192,7 +201,7 @@ index 54d5001..20dc904 100644
    const [showLogin, setShowLogin] = React.useState(false);
    const [showMsalLogin, setShowMsalLogin] = React.useState(false);
    const [showMsal, setShowMsal] = React.useState(false);
-@@ -140,7 +137,16 @@ function HomeScreen({navigation, route}) {
+@@ -140,7 +138,16 @@ function HomeScreen({navigation, route}) {
      }
    }, [isFocused]);
  
@@ -210,7 +219,7 @@ index 54d5001..20dc904 100644
    const emptyConsoleCardStyle = React.useMemo(
      () => [styles.emptyConsoleCard, theme.dark && styles.emptyConsoleCardDark],
      [theme.dark],
-@@ -151,14 +157,6 @@ function HomeScreen({navigation, route}) {
+@@ -151,14 +158,6 @@ function HomeScreen({navigation, route}) {
      log.info('Page loaded.');
      SplashScreen.hide();
  
@@ -225,7 +234,7 @@ index 54d5001..20dc904 100644
      const unsubscribeNet = NetInfo.addEventListener((state: any) => {
        setIsConnected(state.isConnected);
      });
-@@ -193,7 +191,6 @@ function HomeScreen({navigation, route}) {
+@@ -193,7 +192,6 @@ function HomeScreen({navigation, route}) {
      }, 500);
  
      return () => {
@@ -233,7 +242,7 @@ index 54d5001..20dc904 100644
        unsubscribeNet();
        clearTimeout(timer);
      };
-@@ -502,9 +499,13 @@ function HomeScreen({navigation, route}) {
+@@ -502,9 +500,13 @@ function HomeScreen({navigation, route}) {
          _consoles = await webApi.getConsoles();
        }
  
@@ -250,7 +259,7 @@ index 54d5001..20dc904 100644
      } finally {
        setLoading(false);
      }
-@@ -570,20 +571,62 @@ function HomeScreen({navigation, route}) {
+@@ -570,20 +572,62 @@ function HomeScreen({navigation, route}) {
      });
    };
  
@@ -285,7 +294,8 @@ index 54d5001..20dc904 100644
 +    if (focusedSection === 'actions') {
 +      scrollRef.current?.scrollToEnd({animated: true});
 +      return;
-+    }
+     }
+-  }, [consoles.length, focusedSection]);
 +
 +    const item = consoleLayouts.current[focusedIndex];
 +    if (item === undefined) {
@@ -297,8 +307,7 @@ index 54d5001..20dc904 100644
 +      offset + item.height > scrollOffset.current + viewportHeight.current
 +    ) {
 +      scrollRef.current?.scrollTo({y: offset, animated: true});
-     }
--  }, [consoles.length, focusedSection]);
++    }
 +  }, [focusedSection, focusedIndex, showFocus]);
 +
 +  const actions = [
@@ -322,7 +331,7 @@ index 54d5001..20dc904 100644
  
    useGamepadNavigation({
      enabled:
-@@ -596,80 +639,53 @@ function HomeScreen({navigation, route}) {
+@@ -596,80 +640,53 @@ function HomeScreen({navigation, route}) {
        !showHarmonyModal &&
        !sessionReport,
      onRight: () => {
@@ -431,7 +440,7 @@ index 54d5001..20dc904 100644
    });
  
    // Focus navigation state for login buttons (when not logged in)
-@@ -863,11 +879,13 @@ function HomeScreen({navigation, route}) {
+@@ -863,11 +880,13 @@ function HomeScreen({navigation, route}) {
    };
  
    const handleMsalLogin = () => {
@@ -446,7 +455,7 @@ index 54d5001..20dc904 100644
          _authentication.current.doPollForDeviceCodeAuth(data.device_code);
          setMsalData(data);
          setShowMsalLogin(false);
-@@ -890,76 +908,44 @@ function HomeScreen({navigation, route}) {
+@@ -890,76 +909,45 @@ function HomeScreen({navigation, route}) {
        });
    };
  
@@ -529,6 +538,7 @@ index 54d5001..20dc904 100644
 +            ProjetaBox
 +          </Text>
 +          <Text style={styles.intro}>Jogue no projetor com seu Xbox.</Text>
++          <Text style={styles.credit}>{PROJETABOX_AUTHOR_CREDIT}</Text>
 +          <Text style={styles.instructions}>
 +            {showMsalLogin
 +              ? 'Gere um código e use seu celular para entrar com a mesma conta Microsoft do Xbox.'
@@ -560,7 +570,7 @@ index 54d5001..20dc904 100644
        </View>
      );
    };
-@@ -974,11 +960,10 @@ function HomeScreen({navigation, route}) {
+@@ -974,11 +962,10 @@ function HomeScreen({navigation, route}) {
      ) {
        return null;
      }
@@ -576,7 +586,7 @@ index 54d5001..20dc904 100644
        return (
          <View style={styles.centerContainer}>
            <MsalAuth
-@@ -990,158 +975,96 @@ function HomeScreen({navigation, route}) {
+@@ -990,158 +977,97 @@ function HomeScreen({navigation, route}) {
            />
          </View>
        );
@@ -661,6 +671,7 @@ index 54d5001..20dc904 100644
 +              ProjetaBox
 +            </Text>
 +            <Text style={styles.intro}>Jogo remoto do Xbox</Text>
++            <Text style={styles.credit}>{PROJETABOX_AUTHOR_CREDIT}</Text>
 +          </View>
 +          {consoles.length > 0 ? (
 +            <View
@@ -820,7 +831,7 @@ index 54d5001..20dc904 100644
    };
  
    return (
-@@ -1178,19 +1101,36 @@ function HomeScreen({navigation, route}) {
+@@ -1178,19 +1104,41 @@ function HomeScreen({navigation, route}) {
  const styles = StyleSheet.create({
    root: {
      flex: 1,
@@ -858,6 +869,11 @@ index 54d5001..20dc904 100644
 +    marginTop: 4,
 +    opacity: 0.9,
 +  },
++  credit: {
++    fontSize: 16,
++    marginTop: 4,
++    opacity: 0.85,
++  },
 +  instructions: {
 +    fontSize: 17,
 +    lineHeight: 24,
@@ -865,7 +881,7 @@ index 54d5001..20dc904 100644
    },
    centerContainer: {
      flex: 1,
-@@ -1198,140 +1138,50 @@ const styles = StyleSheet.create({
+@@ -1198,140 +1146,50 @@ const styles = StyleSheet.create({
      alignItems: 'center',
      padding: 20,
    },
@@ -1025,6 +1041,34 @@ index 54d5001..20dc904 100644
    },
  });
  
+diff --git a/src/pages/Settings.tsx b/src/pages/Settings.tsx
+index c734e0f..cc47f3c 100644
+--- a/src/pages/Settings.tsx
++++ b/src/pages/Settings.tsx
+@@ -37,7 +37,10 @@ import sensor from '../common/settings/sensor';
+ import server from '../common/settings/server';
+ import others from '../common/settings/others';
+ 
+-import pkg from '../../package.json';
++import {
++  PROJETABOX_AUTHOR_CREDIT,
++  PROJETABOX_VERSION,
++} from '../common/projetabox';
+ 
+ const {UsbRumbleManager} = NativeModules;
+ 
+@@ -680,7 +683,10 @@ function SettingsScreen({navigation}) {
+ 
+         <View style={styles.version}>
+           <Text style={styles.versionText} variant="titleMedium">
+-            {t('Version')}: v{pkg.version}
++            {t('Version')}: v{PROJETABOX_VERSION}
++          </Text>
++          <Text style={styles.versionText} variant="titleSmall">
++            {PROJETABOX_AUTHOR_CREDIT}
+           </Text>
+           <Text style={styles.versionText} variant="titleSmall">
+             © 2024-{new Date().getFullYear()} Geocld
 diff --git a/src/store/settingStore.ts b/src/store/settingStore.ts
 index a2a272d..e8a41bf 100644
 --- a/src/store/settingStore.ts
