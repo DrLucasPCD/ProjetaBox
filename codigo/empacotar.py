@@ -7,8 +7,8 @@ from pathlib import Path
 
 UPSTREAM_PACKAGE = "com.xstreaming"
 PACKAGE = "com.projetabox"
-VERSION_CODE = 4
-VERSION_NAME = "v1.0.3"
+VERSION_CODE = 5
+VERSION_NAME = "v1.0.4"
 ICONS = {"u3": 48, "SD": 72, "jy": 96, "D2": 144, "CG": 192}
 
 
@@ -210,6 +210,7 @@ def write_apk(base, bytecode, dex, diagnostics_dex, output):
             item.extra = b""
             target.writestr(item, data)
         target.writestr("classes3.dex", diagnostics_dex.read_bytes(), zipfile.ZIP_DEFLATED)
+        target.write(Path(__file__).with_name("projetabox-home.jpg"), "assets/projetabox-home.jpg")
 
 
 def main():

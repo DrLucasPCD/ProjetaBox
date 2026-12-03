@@ -9,7 +9,7 @@ Adaptação do XStreaming para o HY310X desenvolvida por @DrLucasPCD. [Perfil no
 1. Copie `ProjetaBox.apk` para um pendrive e abra o arquivo no gerenciador de arquivos do projetor. Se o Android pedir, permita que esse gerenciador instale o APK. O app requer Android 8.0 ou superior e inclui ARM de 32 e 64 bits.
 2. No Xbox, abra **Configurações › Dispositivos e conexões › Recursos remotos** e ative **Habilitar recursos remotos**. Para o primeiro teste, deixe o Xbox ligado e conecte o console e o projetor ao mesmo roteador. [Guia do Xbox Remote Play](https://www.xbox.com/pt-BR/consoles/remote-play)
 3. Pareie o controle do Xbox nas configurações Bluetooth do projetor. Use o controle remoto do projetor ou o controle Xbox para abrir o ProjetaBox e navegar.
-4. Selecione **Gerar código para entrar**, escaneie o QR com o celular e siga a página da Microsoft. Use a conta configurada no Xbox. Quando o console aparecer, selecione **Jogar no Xbox**.
+4. Selecione **Gerar código para entrar**, escaneie o QR com o celular e siga a página da Microsoft. Use a conta configurada no Xbox. Quando o console aparecer, selecione **Jogar agora**.
 5. Se a transmissão travar em Full HD, experimente usar Ethernet no Xbox e Wi-Fi de 5 GHz no projetor. O botão **Qualidade** na tela inicial alterna entre Full HD e 720p e se aplica à próxima sessão.
 
 O HY310X projeta com resolução nativa de 1080p. A capacidade de decodificar arquivos de vídeo acima disso não altera a resolução projetada. A qualidade da sessão depende da negociação com o Xbox e da rede. [Especificações da Magcubic](https://www.magcubicbiz.com/product/fhd-1080p-series/hy310x-portable-led-projector/)
