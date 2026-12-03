@@ -7,8 +7,8 @@ from pathlib import Path
 
 UPSTREAM_PACKAGE = "com.xstreaming"
 PACKAGE = "com.projetabox"
-VERSION_CODE = 3
-VERSION_NAME = "v1.0.2"
+VERSION_CODE = 4
+VERSION_NAME = "v1.0.3"
 ICONS = {"u3": 48, "SD": 72, "jy": 96, "D2": 144, "CG": 192}
 
 
@@ -113,6 +113,39 @@ def add_exit_report_method(path):
     path.write_text(text + "\n" + method, encoding="utf-8")
 
 
+def patch_playback_and_updates(root):
+    def insert(path, marker, addition, before=False):
+        file = root / path
+        text = file.read_text(encoding="utf-8")
+        if text.count(marker) != 1 or addition in text:
+            raise ValueError(f"Código inesperado no módulo {path}")
+        replacement = addition + marker if before else marker + addition
+        file.write_text(text.replace(marker, replacement), encoding="utf-8")
+
+    audio_call = (
+        "    invoke-static {{{register}}}, "
+        "Lcom/xstreaming/ProjetaBoxAudioBuffer;->tune(Landroid/media/AudioTrack;)V\n\n"
+    )
+    insert(
+        "webrtc/WebRtcAudioHook.smali",
+        "    new-instance v3, Lcom/xstreaming/webrtc/DelegatingAudioTrack;\n",
+        audio_call.format(register="v2"),
+        before=True,
+    )
+    insert(
+        "nano/NanoRustBridge.smali",
+        "    invoke-virtual {v6}, Landroid/media/AudioTrack;->play()V\n",
+        audio_call.format(register="v6"),
+        before=True,
+    )
+    insert(
+        "UpdateManagerModule.smali",
+        "    invoke-direct {p0, p2, v9}, Lcom/xstreaming/UpdateManagerModule;->downloadFile(Ljava/lang/String;Ljava/io/File;)V\n",
+        "\n    iget-object v2, p0, Lcom/xstreaming/UpdateManagerModule;->reactContext:Lcom/facebook/react/bridge/ReactApplicationContext;\n"
+        "\n    invoke-static {v2, v9}, Lcom/xstreaming/ProjetaBoxUpdate;->verify(Landroid/content/Context;Ljava/io/File;)V\n",
+    )
+
+
 def png_chunk(kind, data):
     return (
         struct.pack(">I", len(data)) + kind + data
@@ -186,6 +219,8 @@ def main():
     telemetry.add_argument("smali", type=Path)
     diagnostics = subcommands.add_parser("adicionar-diagnostico")
     diagnostics.add_argument("smali", type=Path)
+    playback_updates = subcommands.add_parser("preparar-audio-atualizacoes")
+    playback_updates.add_argument("smali_root", type=Path)
     package = subcommands.add_parser("montar")
     for arg in ("base", "bytecode", "dex", "diagnostics_dex", "output"):
         package.add_argument(arg, type=Path)
@@ -194,6 +229,8 @@ def main():
         disable_telemetry(args.smali)
     elif args.command == "adicionar-diagnostico":
         add_exit_report_method(args.smali)
+    elif args.command == "preparar-audio-atualizacoes":
+        patch_playback_and_updates(args.smali_root)
     else:
         write_apk(args.base, args.bytecode, args.dex, args.diagnostics_dex, args.output)
 

@@ -48,14 +48,20 @@ python3 "$codigo/empacotar.py" desativar-telemetria \
   "$work/decoded/smali_classes2/com/xstreaming/MainApplication.smali"
 python3 "$codigo/empacotar.py" adicionar-diagnostico \
   "$work/decoded/smali_classes2/com/xstreaming/FullScreenManager.smali"
+python3 "$codigo/empacotar.py" preparar-audio-atualizacoes \
+  "$work/decoded/smali_classes2/com/xstreaming"
 "$java" -jar "$work/apktool.jar" b --no-apk -j 4 "$work/decoded"
 
 unzip -p "$work/platform.zip" android-34/android.jar > "$work/android.jar"
 mkdir -- "$work/diagnostico" "$work/diagnostico-dex"
 "$javac" --release 8 -classpath "$work/android.jar" -d "$work/diagnostico" \
-  "$work/src/android/app/src/main/java/com/xstreaming/ProjetaBoxExitInfo.java"
+  "$work/src/android/app/src/main/java/com/xstreaming/ProjetaBoxExitInfo.java" \
+  "$work/src/android/app/src/main/java/com/xstreaming/ProjetaBoxAudioBuffer.java" \
+  "$work/src/android/app/src/main/java/com/xstreaming/ProjetaBoxUpdate.java"
 "$build_tools/d8" --min-api 26 --lib "$work/android.jar" --output "$work/diagnostico-dex" \
-  "$work/diagnostico/com/xstreaming/ProjetaBoxExitInfo.class"
+  "$work/diagnostico/com/xstreaming/ProjetaBoxExitInfo.class" \
+  "$work/diagnostico/com/xstreaming/ProjetaBoxAudioBuffer.class" \
+  "$work/diagnostico/com/xstreaming/ProjetaBoxUpdate.class"
 
 python3 "$codigo/empacotar.py" montar "$work/base.apk" "$work/app.hbc" \
   "$work/decoded/build/apk/classes2.dex" "$work/diagnostico-dex/classes.dex" "$work/unsigned.apk"

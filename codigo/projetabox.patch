@@ -1,5 +1,5 @@
 diff --git a/android/app/build.gradle b/android/app/build.gradle
-index 5706c81..7812acf 100644
+index 5706c81..eb3e025 100644
 --- a/android/app/build.gradle
 +++ b/android/app/build.gradle
 @@ -85,12 +85,12 @@ android {
@@ -7,13 +7,13 @@ index 5706c81..7812acf 100644
      }
      defaultConfig {
 -        versionCode 1
-+        versionCode 3
++        versionCode 4
          minSdkVersion rootProject.ext.minSdkVersion
          targetSdkVersion rootProject.ext.targetSdkVersion
  //        applicationId "com.gamepass"
  //        versionCode 1999999999
 -        versionName "2.12.1"
-+        versionName "v1.0.2"
++        versionName "v1.0.3"
          ndk {
              abiFilters(*xstreamingTargetAbis)
          }
@@ -63,6 +63,78 @@ index 67045fa..a4a02df 100644
      if (BuildConfig.IS_NEW_ARCHITECTURE_ENABLED) {
        // If you opted-in for the New Architecture, we load the native entry point for this app.
        DefaultNewArchitectureEntryPoint.load();
+diff --git a/android/app/src/main/java/com/xstreaming/ProjetaBoxAudioBuffer.java b/android/app/src/main/java/com/xstreaming/ProjetaBoxAudioBuffer.java
+new file mode 100644
+index 0000000..ec01d07
+--- /dev/null
++++ b/android/app/src/main/java/com/xstreaming/ProjetaBoxAudioBuffer.java
+@@ -0,0 +1,66 @@
++package com.xstreaming;
++
++import android.media.AudioFormat;
++import android.media.AudioTrack;
++import android.os.Handler;
++import android.os.Looper;
++
++public final class ProjetaBoxAudioBuffer {
++    private static final int TARGET_BUFFER_MS = 50;
++
++    private ProjetaBoxAudioBuffer() {}
++
++    public static void tune(AudioTrack track) {
++        try {
++            if (track.getState() != AudioTrack.STATE_INITIALIZED
++                    || track.getAudioFormat() != AudioFormat.ENCODING_PCM_16BIT) {
++                return;
++            }
++
++            int channels = track.getChannelCount();
++            if (channels != 1 && channels != 2) {
++                return;
++            }
++
++            int sampleRate = track.getSampleRate();
++            int channelMask = channels == 1
++                    ? AudioFormat.CHANNEL_OUT_MONO
++                    : AudioFormat.CHANNEL_OUT_STEREO;
++            int minimumBytes = AudioTrack.getMinBufferSize(
++                    sampleRate, channelMask, AudioFormat.ENCODING_PCM_16BIT);
++            if (minimumBytes <= 0) {
++                return;
++            }
++
++            int bytesPerFrame = channels * 2;
++            int minimumFrames = (minimumBytes + bytesPerFrame - 1) / bytesPerFrame;
++            int targetFrames = Math.max(minimumFrames, sampleRate * TARGET_BUFFER_MS / 1000);
++            int initialFrames = track.getBufferSizeInFrames();
++            if (targetFrames >= initialFrames) {
++                return;
++            }
++
++            int initialUnderruns = track.getUnderrunCount();
++            int effectiveFrames = track.setBufferSizeInFrames(targetFrames);
++            if (effectiveFrames > 0 && effectiveFrames < initialFrames) {
++                new Handler(Looper.getMainLooper()).postDelayed(() -> {
++                    restoreIfUnstable(track, initialFrames, initialUnderruns);
++                }, 4000);
++            }
++        } catch (RuntimeException ignored) {
++            // Some Android audio drivers expose the buffer API without supporting adjustment.
++        }
++    }
++
++    private static void restoreIfUnstable(AudioTrack track, int initialFrames, int initialUnderruns) {
++        try {
++            if (track.getState() == AudioTrack.STATE_INITIALIZED
++                    && track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING
++                    && track.getUnderrunCount() - initialUnderruns >= 3) {
++                track.setBufferSizeInFrames(initialFrames);
++            }
++        } catch (RuntimeException ignored) {
++            // The session may have released the track in the meantime.
++        }
++    }
++}
 diff --git a/android/app/src/main/java/com/xstreaming/ProjetaBoxExitInfo.java b/android/app/src/main/java/com/xstreaming/ProjetaBoxExitInfo.java
 new file mode 100644
 index 0000000..be8ffce
@@ -148,6 +220,103 @@ index 0000000..be8ffce
 +        }
 +    }
 +}
+diff --git a/android/app/src/main/java/com/xstreaming/ProjetaBoxUpdate.java b/android/app/src/main/java/com/xstreaming/ProjetaBoxUpdate.java
+new file mode 100644
+index 0000000..df83cc3
+--- /dev/null
++++ b/android/app/src/main/java/com/xstreaming/ProjetaBoxUpdate.java
+@@ -0,0 +1,55 @@
++package com.xstreaming;
++
++import android.content.Context;
++import android.content.pm.PackageInfo;
++import android.content.pm.PackageManager;
++import android.content.pm.Signature;
++import android.os.Build;
++
++import java.io.File;
++import java.util.Arrays;
++import java.util.HashSet;
++
++public final class ProjetaBoxUpdate {
++    private ProjetaBoxUpdate() {}
++
++    @SuppressWarnings("deprecation")
++    public static void verify(Context context, File apk) throws PackageManager.NameNotFoundException {
++        PackageManager manager = context.getPackageManager();
++        String packageName = context.getPackageName();
++        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
++                ? PackageManager.GET_SIGNING_CERTIFICATES
++                : PackageManager.GET_SIGNATURES;
++        PackageInfo installed = manager.getPackageInfo(packageName, flags);
++        PackageInfo downloaded = manager.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
++
++        if (downloaded == null || !packageName.equals(downloaded.packageName)
++                || versionCode(downloaded) <= versionCode(installed)) {
++            throw new IllegalStateException("O APK não é uma atualização do ProjetaBox.");
++        }
++
++        Signature[] currentSigners = signers(installed);
++        Signature[] updateSigners = signers(downloaded);
++        if (currentSigners == null || currentSigners.length == 0
++                || updateSigners == null
++                || !new HashSet<>(Arrays.asList(currentSigners))
++                        .equals(new HashSet<>(Arrays.asList(updateSigners)))) {
++            throw new IllegalStateException("A assinatura da atualização é diferente.");
++        }
++    }
++
++    @SuppressWarnings("deprecation")
++    private static long versionCode(PackageInfo info) {
++        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
++                ? info.getLongVersionCode()
++                : info.versionCode;
++    }
++
++    @SuppressWarnings("deprecation")
++    private static Signature[] signers(PackageInfo info) {
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
++            return info.signingInfo == null ? null : info.signingInfo.getApkContentsSigners();
++        }
++        return info.signatures;
++    }
++}
+diff --git a/android/app/src/main/java/com/xstreaming/UpdateManagerModule.java b/android/app/src/main/java/com/xstreaming/UpdateManagerModule.java
+index 6108d75..3f9f852 100644
+--- a/android/app/src/main/java/com/xstreaming/UpdateManagerModule.java
++++ b/android/app/src/main/java/com/xstreaming/UpdateManagerModule.java
+@@ -75,6 +75,7 @@ public class UpdateManagerModule extends ReactContextBaseJavaModule {
+                 String safeName = buildSafeApkName(apkName);
+                 apkFile = new File(updateDir, safeName);
+                 downloadFile(apkUrl, apkFile);
++                ProjetaBoxUpdate.verify(reactContext, apkFile);
+                 sendProgress("installing", apkFile.length(), apkFile.length(), 1);
+                 installApk(apkFile);
+                 scheduleDelete(apkFile);
+diff --git a/android/app/src/main/java/com/xstreaming/nano/NanoRustBridge.java b/android/app/src/main/java/com/xstreaming/nano/NanoRustBridge.java
+index e7311a2..7db667b 100644
+--- a/android/app/src/main/java/com/xstreaming/nano/NanoRustBridge.java
++++ b/android/app/src/main/java/com/xstreaming/nano/NanoRustBridge.java
+@@ -883,6 +883,7 @@ public final class NanoRustBridge {
+                         bufferSize,
+                         AudioTrack.MODE_STREAM);
+             }
++            com.xstreaming.ProjetaBoxAudioBuffer.tune(track);
+             track.play();
+ 
+             codec.configure(format, null, null, 0);
+diff --git a/android/app/src/main/java/com/xstreaming/webrtc/WebRtcAudioHook.java b/android/app/src/main/java/com/xstreaming/webrtc/WebRtcAudioHook.java
+index c1b2581..4796677 100644
+--- a/android/app/src/main/java/com/xstreaming/webrtc/WebRtcAudioHook.java
++++ b/android/app/src/main/java/com/xstreaming/webrtc/WebRtcAudioHook.java
+@@ -28,6 +28,7 @@ public class WebRtcAudioHook {
+             audioTrackField.setAccessible(true);
+             AudioTrack currentTrack = (AudioTrack) audioTrackField.get(audioOutput);
+             if (currentTrack != null && !(currentTrack instanceof DelegatingAudioTrack)) {
++                com.xstreaming.ProjetaBoxAudioBuffer.tune(currentTrack);
+                 DelegatingAudioTrack delegating = new DelegatingAudioTrack(currentTrack);
+                 audioTrackField.set(audioOutput, delegating);
+                 Log.i(TAG, "Hooked WebRTC AudioTrack with DelegatingAudioTrack");
 diff --git a/android/app/src/main/res/values/strings.xml b/android/app/src/main/res/values/strings.xml
 index 65c9365..23ae61a 100644
 --- a/android/app/src/main/res/values/strings.xml
@@ -171,10 +340,18 @@ index 929e81c..1350c2c 100644
       justifyContent: 'center',
       paddingVertical: 9,
 diff --git a/src/App.tsx b/src/App.tsx
-index 8e21930..fb167d1 100644
+index 8e21930..1806286 100644
 --- a/src/App.tsx
 +++ b/src/App.tsx
-@@ -43,7 +43,6 @@ import {
+@@ -3,7 +3,6 @@ import {
+   Alert,
+   Animated,
+   DeviceEventEmitter,
+-  Linking,
+   useColorScheme,
+   NativeModules,
+   StyleSheet,
+@@ -43,7 +42,6 @@ import {
    SETTINGS_CHANGED_EVENT,
    Settings,
  } from './store/settingStore';
@@ -182,11 +359,12 @@ index 8e21930..fb167d1 100644
  import {findTitleByProductId} from './store/shortcutStore';
  
  import customLightTheme from './theme/index';
-@@ -82,7 +81,6 @@ import ThanksScreen from './pages/Thanks';
+@@ -82,7 +80,7 @@ import ThanksScreen from './pages/Thanks';
  import HistoryScreen from './pages/History';
  import ServerScreen from './pages/Server';
  import updater from './utils/updater';
 -import getServer from './utils/get-server';
++import {UPDATE_CHECK_EVENT} from './common/projetabox';
  import {
    applyPrimaryColorToPaperTheme,
    DEFAULT_THEME_PRIMARY_COLOR,
@@ -199,7 +377,160 @@ index 8e21930..fb167d1 100644
  const CloudBackgroundScreen = withPageBackground(CloudScreen);
  const FriendsBackgroundScreen = withPageBackground(FriendsScreen);
  const AchivementBackgroundScreen = withPageBackground(AchivementScreen);
-@@ -431,14 +429,6 @@ function App() {
+@@ -257,7 +255,7 @@ function App() {
+   const colorScheme = useColorScheme();
+   const [settings, setSettings] = React.useState<Settings>(() => getSettings());
+   const deviceInfos = FullScreenManager.getDeviceInfos();
+-  const updateCheckedRef = React.useRef(false);
++  const updateBusyRef = React.useRef(false);
+   const pendingTitleShortcutRef = React.useRef<any>(null);
+   const [updateProgressVisible, setUpdateProgressVisible] =
+     React.useState(false);
+@@ -343,87 +341,74 @@ function App() {
+     };
+   }, [openTitleShortcut]);
+ 
+-  React.useEffect(() => {
+-    if (!settings.check_update || updateCheckedRef.current) {
++  const checkForUpdate = React.useCallback(async (manual: boolean) => {
++    if (updateBusyRef.current) {
+       return;
+     }
++    updateBusyRef.current = true;
++
++    try {
++      const update = await updater();
++      if (!update) {
++        updateBusyRef.current = false;
++        if (manual) {
++          Alert.alert('Atualizações', 'O ProjetaBox está atualizado.');
++        }
++        return;
++      }
+ 
+-    updateCheckedRef.current = true;
+-    updater().then((infos: any) => {
+-      if (infos) {
+-        const {latestVer, version, updateText, pageUrl, apkUrl, apkName, url} =
+-          infos;
+-        const updateUrl = pageUrl || url;
+-        const buttons: any[] = [
+-          {
+-            text: t('Cancel'),
+-            style: 'default',
+-            onPress: () => {},
+-          },
++      Alert.alert(
++        'Atualização disponível',
++        `ProjetaBox ${update.version} está disponível no GitHub.`,
++        [
+           {
+-            text: t('Manual download'),
+-            style: 'default',
++            text: 'Agora não',
++            style: 'cancel',
+             onPress: () => {
+-              Linking.openURL(updateUrl).catch(_ => {});
++              updateBusyRef.current = false;
+             },
+           },
+-        ];
+-
+-        if (apkUrl) {
+-          buttons.push({
+-            text: t('Auto install'),
+-            style: 'default',
+-            onPress: () => {
+-              const showAutoInstallError = (e?: any) => {
++          {
++            text: 'Baixar atualização',
++            onPress: async () => {
++              try {
++                setUpdateProgress({
++                  downloadedBytes: 0,
++                  progress: 0,
++                  status: 'downloading',
++                  totalBytes: 0,
++                });
++                setUpdateProgressVisible(true);
++                await UpdateManager.downloadAndInstall(update.apkUrl, update.apkName);
++              } catch (error: any) {
++                const message = error?.code === 'INSTALL_PERMISSION_REQUIRED'
++                  ? 'Autorize a instalação de apps pelo ProjetaBox na tela do Android. Ao voltar, use Buscar atualizações.'
++                  : 'A atualização falhou. Use Buscar atualizações para tentar novamente.';
++                Alert.alert('Atualizações', message);
++              } finally {
+                 setUpdateProgressVisible(false);
+-                const message =
+-                  e?.code === 'INSTALL_PERMISSION_REQUIRED'
+-                    ? t('InstallPermissionRequired')
+-                    : t('AutoInstallFailed');
+-                Alert.alert(t('Warning'), message, [
+-                  {
+-                    text: t('Manual download'),
+-                    style: 'default',
+-                    onPress: () => {
+-                      Linking.openURL(updateUrl).catch(_ => {});
+-                    },
+-                  },
+-                  {
+-                    text: t('Confirm'),
+-                    style: 'cancel',
+-                  },
+-                ]);
+-              };
+-
+-              if (!UpdateManager?.downloadAndInstall) {
+-                showAutoInstallError();
+-                return;
++                updateBusyRef.current = false;
+               }
+-
+-              setUpdateProgress({
+-                downloadedBytes: 0,
+-                progress: 0,
+-                status: 'downloading',
+-                totalBytes: 0,
+-              });
+-              setUpdateProgressVisible(true);
+-              UpdateManager.downloadAndInstall(apkUrl, apkName).catch(
+-                showAutoInstallError,
+-              );
+             },
+-          });
+-        }
+-
+-        Alert.alert(
+-          t('Update Warning'),
+-          t(
+-            `Check new version ${latestVer}, current version is ${version}. \n ${updateText}`,
+-          ),
+-          buttons,
+-        );
++          },
++        ],
++        {cancelable: false},
++      );
++    } catch {
++      updateBusyRef.current = false;
++      if (manual) {
++        Alert.alert('Atualizações', 'Não foi possível consultar o GitHub. Confira a conexão e tente novamente.');
+       }
++    }
++  }, []);
++
++  React.useEffect(() => {
++    const subscription = DeviceEventEmitter.addListener(UPDATE_CHECK_EVENT, () => {
++      void checkForUpdate(true);
+     });
+-  }, [settings.check_update, t]);
++    void checkForUpdate(false);
++    return () => subscription.remove();
++  }, [checkForUpdate]);
+ 
+   React.useEffect(() => {
+     if (settings.bind_usb_device !== undefined) {
+@@ -431,14 +416,6 @@ function App() {
      }
    }, [settings.bind_usb_device]);
  
@@ -216,12 +547,13 @@ index 8e21930..fb167d1 100644
      DEFAULT_THEME_PRIMARY_COLOR,
 diff --git a/src/common/projetabox.ts b/src/common/projetabox.ts
 new file mode 100644
-index 0000000..2a8b426
+index 0000000..c5a3ec5
 --- /dev/null
 +++ b/src/common/projetabox.ts
-@@ -0,0 +1,2 @@
+@@ -0,0 +1,3 @@
 +export const PROJETABOX_AUTHOR_CREDIT = 'Desenvolvido por @DrLucasPCD';
-+export const PROJETABOX_VERSION = '1.0.2';
++export const PROJETABOX_VERSION = '1.0.3';
++export const UPDATE_CHECK_EVENT = 'ProjetaBoxCheckForUpdates';
 diff --git a/src/common/settings/others.ts b/src/common/settings/others.ts
 index 4bbaee6..92ed5f1 100644
 --- a/src/common/settings/others.ts
@@ -1212,10 +1544,18 @@ index 54d5001..3deba77 100644
  });
  
 diff --git a/src/pages/Settings.tsx b/src/pages/Settings.tsx
-index c734e0f..cc47f3c 100644
+index c734e0f..abb2b0a 100644
 --- a/src/pages/Settings.tsx
 +++ b/src/pages/Settings.tsx
-@@ -37,7 +37,10 @@ import sensor from '../common/settings/sensor';
+@@ -3,6 +3,7 @@ import {
+   StyleSheet,
+   ScrollView,
+   Alert,
++  DeviceEventEmitter,
+   View,
+   NativeModules,
+   ToastAndroid,
+@@ -37,7 +38,11 @@ import sensor from '../common/settings/sensor';
  import server from '../common/settings/server';
  import others from '../common/settings/others';
  
@@ -1223,11 +1563,34 @@ index c734e0f..cc47f3c 100644
 +import {
 +  PROJETABOX_AUTHOR_CREDIT,
 +  PROJETABOX_VERSION,
++  UPDATE_CHECK_EVENT,
 +} from '../common/projetabox';
  
  const {UsbRumbleManager} = NativeModules;
  
-@@ -680,7 +683,10 @@ function SettingsScreen({navigation}) {
+@@ -233,6 +238,7 @@ function SettingsScreen({navigation}) {
+     others.forEach(meta => {
+       list.push(() => handleItemPress(meta.name));
+     });
++    list.push(() => DeviceEventEmitter.emit(UPDATE_CHECK_EVENT));
+     list.push(() => handleClearCache());
+     list.push(() => navigation.navigate('Transfer'));
+     list.push(() => navigation.navigate('DeviceInfos'));
+@@ -609,6 +615,13 @@ function SettingsScreen({navigation}) {
+             ),
+           )}
+ 
++          {renderItem(
++            'Buscar atualizações',
++            'Ver versões do ProjetaBox no GitHub',
++            () => DeviceEventEmitter.emit(UPDATE_CHECK_EVENT),
++            'check_projetabox_updates',
++          )}
++
+           {renderItem(
+             t('Clear Cache'),
+             t('Clear XStreaming Cache Data(Keep login data)'),
+@@ -680,7 +693,10 @@ function SettingsScreen({navigation}) {
  
          <View style={styles.version}>
            <Text style={styles.versionText} variant="titleMedium">
@@ -1335,6 +1698,126 @@ index bc40aa3..b88345e 100644
      transport: consoleTransport,
      transportOptions: {
        colors: {
+diff --git a/src/utils/updater.ts b/src/utils/updater.ts
+index 1e28128..cfdd58c 100644
+--- a/src/utils/updater.ts
++++ b/src/utils/updater.ts
+@@ -1,66 +1,57 @@
+ import axios from 'axios';
+ import semver from 'semver';
+-import pkg from '../../package.json';
++import {PROJETABOX_VERSION} from '../common/projetabox';
+ 
+-const CHECK_URL = 'https://api.github.com/repos/Geocld/XStreaming/releases';
+-const APK_ASSET_PATTERN = /\.apk$/i;
+-const PROD_ASSET_PATTERN = /(prod|release)/i;
++const REPOSITORY = 'DrLucasPCD/ProjetaBox';
++const CHECK_URL =
++  'https://api.github.com/repos/' + REPOSITORY + '/releases/latest';
++const APK_NAME = 'ProjetaBox.apk';
+ 
+-const formatMdString = (md: string) => {
+-  return md
+-    .replace(/##\s/g, '')
+-    .replace(/\r\n---\r\n/g, '\n')
+-    .replace(/\[([^\]]+)\]$([^)]+)$/g, '$1')
+-    .replace(/\r\n/g, '\n')
+-    .replace(/^-\s/gm, '• ');
++type Release = {
++  tag_name?: string;
++  draft?: boolean;
++  prerelease?: boolean;
++  assets?: {
++    name?: string;
++    state?: string;
++    browser_download_url?: string;
++  }[];
+ };
+ 
+-const updater = () => {
+-  const {version} = pkg;
+-  return new Promise(resolve => {
+-    axios
+-      .get(CHECK_URL)
+-      .then(res => {
+-        if (res.status === 200) {
+-          const releases = res.data;
+-          if (releases.length > 0) {
+-            const latest = releases[0];
+-            let latestVer = semver.valid(semver.coerce(latest.tag_name));
+-            const updateText = formatMdString(latest.body);
+-            const assets = Array.isArray(latest.assets) ? latest.assets : [];
+-            const apkAsset =
+-              assets.find(
+-                (asset: any) =>
+-                  APK_ASSET_PATTERN.test(asset?.name || '') &&
+-                  PROD_ASSET_PATTERN.test(asset?.name || ''),
+-              ) ||
+-              assets.find((asset: any) =>
+-                APK_ASSET_PATTERN.test(asset?.name || ''),
+-              );
+-            if (latestVer && semver.gt(latestVer, version)) {
+-              // Have new version
+-              resolve({
+-                latestVer,
+-                version,
+-                updateText,
+-                url: latest.html_url,
+-                pageUrl: latest.html_url,
+-                apkUrl: apkAsset?.browser_download_url || '',
+-                apkName: apkAsset?.name || '',
+-              });
+-            }
+-          } else {
+-            resolve(false);
+-          }
+-        } else {
+-          resolve(false);
+-        }
+-      })
+-      .catch(e => {
+-        console.log('Check version error:', e);
+-        resolve(false);
+-      });
++export default async function updater() {
++  const {data} = await axios.get<Release>(CHECK_URL, {
++    timeout: 10000,
++    headers: {Accept: 'application/vnd.github+json'},
+   });
+-};
+ 
+-export default updater;
++  const tag = data?.tag_name;
++  const version =
++    tag && /^v\d+\.\d+\.\d+$/.test(tag) ? semver.valid(tag) : null;
++  if (!version || data.draft || data.prerelease) {
++    throw new Error('Invalid ProjetaBox release');
++  }
++  if (!semver.gt(version, PROJETABOX_VERSION)) {
++    return null;
++  }
++
++  const apkUrl =
++    'https://github.com/' +
++    REPOSITORY +
++    '/releases/download/' +
++    tag +
++    '/' +
++    APK_NAME;
++  const hasApk =
++    Array.isArray(data.assets) &&
++    data.assets.some(
++      asset =>
++        asset?.name === APK_NAME &&
++        asset.state === 'uploaded' &&
++        asset.browser_download_url === apkUrl,
++    );
++  if (!hasApk) {
++    throw new Error('ProjetaBox APK is unavailable');
++  }
++
++  return {version, apkUrl, apkName: APK_NAME};
++}
 diff --git a/src/xal/msal.ts b/src/xal/msal.ts
 index 0e334b2..f0fed16 100644
 --- a/src/xal/msal.ts

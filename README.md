@@ -18,6 +18,12 @@ Para baixar pelo **Downloader**, cole `https://github.com/DrLucasPCD/ProjetaBox/
 
 Se você já tem o ProjetaBox instalado, abra o APK mais recente e escolha **Atualizar** para aproveitar a sessão e as configurações salvas.
 
+### Atualizações pelo app
+
+A partir da versão 1.0.3, o ProjetaBox consulta as Releases estáveis do GitHub ao abrir. Também é possível usar **Configurações › Buscar atualizações**. Ao escolher **Baixar atualização**, confirme a instalação no Android. Na primeira vez, o Android pode pedir que você autorize instalações pelo ProjetaBox. Após autorizar, volte a **Buscar atualizações**.
+
+Para publicar uma versão que o app reconheça, use uma Release estável com tag `vMAIOR.MENOR.CORREÇÃO` e anexe `ProjetaBox.apk`. O pacote deve usar a chave de assinatura da instalação anterior e um código de versão maior.
+
 ## Análise e código-fonte
 
 Usei o REA 6.10.1 com JADX 0.7.1 para inspecionar estaticamente o APK base do XBPlay 4.46. O REA identificou o pacote `com.studio08.xbgamestream`, Android mínimo 7.0 (API 24), 24.056 classes e a integração com GeckoView. O XAPK fornecido traz a biblioteca nativa em um APK separado `config.armeabi_v7a.apk`. No manifest do APK base, a atividade principal declara `LAUNCHER`, sem `LEANBACK_LAUNCHER`. [REA](https://github.com/morluto/rea)
