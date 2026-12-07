@@ -7,8 +7,8 @@ from pathlib import Path
 
 UPSTREAM_PACKAGE = "com.xstreaming"
 PACKAGE = "com.projetabox"
-VERSION_CODE = 5
-VERSION_NAME = "v1.0.4"
+VERSION_CODE = 6
+VERSION_NAME = "v1.0.5"
 ICONS = {"u3": 48, "SD": 72, "jy": 96, "D2": 144, "CG": 192}
 
 

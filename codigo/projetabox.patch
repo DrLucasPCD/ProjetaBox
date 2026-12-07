@@ -1,5 +1,5 @@
 diff --git a/android/app/build.gradle b/android/app/build.gradle
-index 5706c81..6746e42 100644
+index 5706c81..b87620a 100644
 --- a/android/app/build.gradle
 +++ b/android/app/build.gradle
 @@ -85,12 +85,12 @@ android {
@@ -7,13 +7,13 @@ index 5706c81..6746e42 100644
      }
      defaultConfig {
 -        versionCode 1
-+        versionCode 5
++        versionCode 6
          minSdkVersion rootProject.ext.minSdkVersion
          targetSdkVersion rootProject.ext.targetSdkVersion
  //        applicationId "com.gamepass"
  //        versionCode 1999999999
 -        versionName "2.12.1"
-+        versionName "v1.0.4"
++        versionName "v1.0.5"
          ndk {
              abiFilters(*xstreamingTargetAbis)
          }
@@ -547,13 +547,31 @@ index 8e21930..1806286 100644
      DEFAULT_THEME_PRIMARY_COLOR,
 diff --git a/src/common/projetabox.ts b/src/common/projetabox.ts
 new file mode 100644
-index 0000000..3db5038
+index 0000000..b58a6b3
 --- /dev/null
 +++ b/src/common/projetabox.ts
-@@ -0,0 +1,3 @@
+@@ -0,0 +1,21 @@
 +export const PROJETABOX_AUTHOR_CREDIT = 'Desenvolvido por @DrLucasPCD';
-+export const PROJETABOX_VERSION = '1.0.4';
++export const PROJETABOX_VERSION = '1.0.5';
 +export const UPDATE_CHECK_EVENT = 'ProjetaBoxCheckForUpdates';
++
++export type ProjectorVideoMode = 'compatible' | 'lowLatency' | 'fullHd';
++
++export function projectorVideoSettings(mode: ProjectorVideoMode) {
++  const experimental = mode === 'lowLatency';
++  return {
++    resolution: mode === 'fullHd' ? 1080 : 720,
++    native_low_latency_decoder: experimental,
++    ...(experimental
++      ? {
++          render_engine: 'native' as const,
++          native_portrait_mode: false,
++          fsr: false,
++          smart_frame_generation: false,
++        }
++      : {}),
++  };
++}
 diff --git a/src/common/settings/others.ts b/src/common/settings/others.ts
 index 4bbaee6..92ed5f1 100644
 --- a/src/common/settings/others.ts
@@ -609,10 +627,10 @@ index 43a2e31..b8a9c4a 100644
        <View style={[styles.mt10, styles.mb10]}>
 diff --git a/src/components/ProjectorHome.tsx b/src/components/ProjectorHome.tsx
 new file mode 100644
-index 0000000..7156099
+index 0000000..780b261
 --- /dev/null
 +++ b/src/components/ProjectorHome.tsx
-@@ -0,0 +1,720 @@
+@@ -0,0 +1,728 @@
 +import React from 'react';
 +import {
 +  BackHandler,
@@ -643,6 +661,7 @@ index 0000000..7156099
 +  connected: boolean | null;
 +  networkType: string;
 +  resolution: number;
++  lowLatency: boolean;
 +  enabled: boolean;
 +  showFocus: boolean;
 +  onRefresh: () => void;
@@ -705,6 +724,7 @@ index 0000000..7156099
 +  connected,
 +  networkType,
 +  resolution,
++  lowLatency,
 +  enabled,
 +  showFocus,
 +  onRefresh,
@@ -779,7 +799,13 @@ index 0000000..7156099
 +    {
 +      label: 'Qualidade',
 +      detail:
-+        resolution === 1081 ? 'Alta' : resolution === 1080 ? 'Full HD' : '720p',
++        resolution === 1081
++          ? 'Alta'
++          : resolution === 1080
++            ? 'Full HD'
++            : lowLatency
++              ? '720p · menor atraso'
++              : '720p · compatível',
 +      icon: 'monitor',
 +      run: onQuality,
 +    },
@@ -1488,10 +1514,10 @@ index 117d60c..e41846d 100644
      borderRadius: 18,
      marginBottom: 16,
 diff --git a/src/pages/Home.tsx b/src/pages/Home.tsx
-index 54d5001..7de0373 100644
+index 54d5001..5c825c0 100644
 --- a/src/pages/Home.tsx
 +++ b/src/pages/Home.tsx
-@@ -4,20 +4,16 @@ import {
+@@ -4,20 +4,20 @@ import {
    View,
    Alert,
    Platform,
@@ -1511,11 +1537,15 @@ index 54d5001..7de0373 100644
 -import ConsoleItem from '../components/ConsoleItem';
 -import HomeItem from '../components/HomeItem';
 +import ProjectorHome from '../components/ProjectorHome';
-+import {PROJETABOX_AUTHOR_CREDIT} from '../common/projetabox';
++import {
++  PROJETABOX_AUTHOR_CREDIT,
++  projectorVideoSettings,
++  type ProjectorVideoMode,
++} from '../common/projetabox';
  import GamepadFooterHints, {
    GamepadHintItem,
  } from '../components/GamepadFooterHints';
-@@ -58,7 +54,6 @@ const MSAL = 'msal';
+@@ -58,7 +58,6 @@ const MSAL = 'msal';
  
  function HomeScreen({navigation, route}) {
    const {t} = useTranslation();
@@ -1523,7 +1553,7 @@ index 54d5001..7de0373 100644
    const [loading, setLoading] = React.useState(false);
    const [loadingText, setLoadingText] = React.useState('');
    const [_, setXalUrl] = React.useState('');
-@@ -73,11 +68,14 @@ function HomeScreen({navigation, route}) {
+@@ -73,11 +72,14 @@ function HomeScreen({navigation, route}) {
      }
      return [];
    });
@@ -1540,7 +1570,7 @@ index 54d5001..7de0373 100644
    const [showLogin, setShowLogin] = React.useState(false);
    const [showMsalLogin, setShowMsalLogin] = React.useState(false);
    const [showMsal, setShowMsal] = React.useState(false);
-@@ -140,27 +138,20 @@ function HomeScreen({navigation, route}) {
+@@ -140,27 +142,20 @@ function HomeScreen({navigation, route}) {
      }
    }, [isFocused]);
  
@@ -1549,11 +1579,11 @@ index 54d5001..7de0373 100644
 -    () => [styles.emptyConsoleCard, theme.dark && styles.emptyConsoleCardDark],
 -    [theme.dark],
 -  );
-+  const [resolution, setResolution] = React.useState(getSettings().resolution);
++  const [videoSettings, setVideoSettings] = React.useState(getSettings);
  
 +  React.useEffect(() => {
 +    if (isFocused) {
-+      setResolution(getSettings().resolution);
++      setVideoSettings(getSettings());
 +    }
 +  }, [isFocused]);
    // 1. One-time mount initialization (listeners, non-blocking checks)
@@ -1576,7 +1606,7 @@ index 54d5001..7de0373 100644
      });
  
      // Defer heavy synchronous native calls so they don't block the initial render frame
-@@ -193,7 +184,6 @@ function HomeScreen({navigation, route}) {
+@@ -193,7 +188,6 @@ function HomeScreen({navigation, route}) {
      }, 500);
  
      return () => {
@@ -1584,7 +1614,7 @@ index 54d5001..7de0373 100644
        unsubscribeNet();
        clearTimeout(timer);
      };
-@@ -502,9 +492,13 @@ function HomeScreen({navigation, route}) {
+@@ -502,9 +496,13 @@ function HomeScreen({navigation, route}) {
          _consoles = await webApi.getConsoles();
        }
  
@@ -1601,7 +1631,7 @@ index 54d5001..7de0373 100644
      } finally {
        setLoading(false);
      }
-@@ -570,107 +564,14 @@ function HomeScreen({navigation, route}) {
+@@ -570,107 +568,31 @@ function HomeScreen({navigation, route}) {
      });
    };
  
@@ -1617,9 +1647,19 @@ index 54d5001..7de0373 100644
 -    if (consoles.length > 0 && focusedSection === 'refresh') {
 -      setFocusedSection('consoles');
 -      setFocusedIndex(0);
--    }
++  const showFocus = isGamepadActive || Platform.isTV;
++  const applyVideoMode = (mode: ProjectorVideoMode) => {
++    const current = getSettings();
++    const next = {...current, ...projectorVideoSettings(mode)};
++    saveSettings(next);
++    setVideoSettings(next);
++    if (current.native_low_latency_decoder !== next.native_low_latency_decoder) {
++      ToastAndroid.show('Reabrindo o app para aplicar o modo de vídeo.', ToastAndroid.SHORT);
++      setTimeout(() => RNRestart.restart(), 1000);
+     }
 -  }, [consoles.length, focusedSection]);
--
++  };
+ 
 -  useGamepadNavigation({
 -    enabled:
 -      isFocused &&
@@ -1706,17 +1746,22 @@ index 54d5001..7de0373 100644
 -      BackHandler.exitApp();
 -    },
 -  });
-+  const showFocus = isGamepadActive || Platform.isTV;
 +  const handleQuality = () => {
-+    const settings = getSettings();
-+    const next = settings.resolution === 720 ? 1080 : 720;
-+    saveSettings({...settings, resolution: next});
-+    setResolution(next);
++    Alert.alert(
++      'Modo de vídeo',
++      '720p é o modo compatível. Se o modo experimental ou o Full HD der tela preta, volte e escolha 720p compatível.',
++      [
++        {text: '720p compatível', onPress: () => applyVideoMode('compatible')},
++        {text: '720p menor atraso', onPress: () => applyVideoMode('lowLatency')},
++        {text: '1080p Full HD', onPress: () => applyVideoMode('fullHd')},
++      ],
++      {cancelable: true},
++    );
 +  };
  
    // Focus navigation state for login buttons (when not logged in)
    const [focusedLoginBtn, setFocusedLoginBtn] = React.useState<
-@@ -863,11 +764,13 @@ function HomeScreen({navigation, route}) {
+@@ -863,11 +785,13 @@ function HomeScreen({navigation, route}) {
    };
  
    const handleMsalLogin = () => {
@@ -1731,7 +1776,7 @@ index 54d5001..7de0373 100644
          _authentication.current.doPollForDeviceCodeAuth(data.device_code);
          setMsalData(data);
          setShowMsalLogin(false);
-@@ -890,76 +793,45 @@ function HomeScreen({navigation, route}) {
+@@ -890,76 +814,45 @@ function HomeScreen({navigation, route}) {
        });
    };
  
@@ -1741,10 +1786,7 @@ index 54d5001..7de0373 100644
 -    const isSettingsFocused =
 -      (isGamepadActive || Platform.isTV) && focusedLoginBtn === 'settings';
 -
-+  const renderSignIn = () => {
-+    const isLoginFocused = showFocus && focusedLoginBtn === 'login';
-+    const isSettingsFocused = showFocus && focusedLoginBtn === 'settings';
-     return (
+-    return (
 -      <View style={styles.loginCard}>
 -        <Text style={styles.title}>{t('NoLogin')}</Text>
 -        <Button
@@ -1781,7 +1823,10 @@ index 54d5001..7de0373 100644
 -    const isSettingsFocused =
 -      (isGamepadActive || Platform.isTV) && focusedLoginBtn === 'settings';
 -
--    return (
++  const renderSignIn = () => {
++    const isLoginFocused = showFocus && focusedLoginBtn === 'login';
++    const isSettingsFocused = showFocus && focusedLoginBtn === 'settings';
+     return (
 -      <View style={styles.loginCard}>
 -        <Button
 -          style={[
@@ -1846,7 +1891,7 @@ index 54d5001..7de0373 100644
        </View>
      );
    };
-@@ -974,11 +846,10 @@ function HomeScreen({navigation, route}) {
+@@ -974,11 +867,10 @@ function HomeScreen({navigation, route}) {
      ) {
        return null;
      }
@@ -1862,7 +1907,7 @@ index 54d5001..7de0373 100644
        return (
          <View style={styles.centerContainer}>
            <MsalAuth
-@@ -990,158 +861,40 @@ function HomeScreen({navigation, route}) {
+@@ -990,158 +882,44 @@ function HomeScreen({navigation, route}) {
            />
          </View>
        );
@@ -2024,7 +2069,11 @@ index 54d5001..7de0373 100644
 +        consoles={consoles}
 +        connected={network.connected}
 +        networkType={network.type}
-+        resolution={resolution}
++        resolution={videoSettings.resolution}
++        lowLatency={
++          videoSettings.render_engine === 'native' &&
++          videoSettings.native_low_latency_decoder
++        }
 +        enabled={
 +          isFocused &&
 +          !loading &&
@@ -2054,7 +2103,7 @@ index 54d5001..7de0373 100644
    };
  
    return (
-@@ -1168,7 +921,7 @@ function HomeScreen({navigation, route}) {
+@@ -1168,7 +946,7 @@ function HomeScreen({navigation, route}) {
        )}
  
        <GamepadFooterHints
@@ -2063,7 +2112,7 @@ index 54d5001..7de0373 100644
          hints={gamepadHints}
        />
      </View>
-@@ -1178,19 +931,27 @@ function HomeScreen({navigation, route}) {
+@@ -1178,19 +956,27 @@ function HomeScreen({navigation, route}) {
  const styles = StyleSheet.create({
    root: {
      flex: 1,
@@ -2101,7 +2150,7 @@ index 54d5001..7de0373 100644
    },
    centerContainer: {
      flex: 1,
-@@ -1198,140 +959,20 @@ const styles = StyleSheet.create({
+@@ -1198,140 +984,20 @@ const styles = StyleSheet.create({
      alignItems: 'center',
      padding: 20,
    },
@@ -2307,22 +2356,20 @@ index c734e0f..abb2b0a 100644
            <Text style={styles.versionText} variant="titleSmall">
              © 2024-{new Date().getFullYear()} Geocld
 diff --git a/src/store/settingStore.ts b/src/store/settingStore.ts
-index a2a272d..e8a41bf 100644
+index a2a272d..57eb21b 100644
 --- a/src/store/settingStore.ts
 +++ b/src/store/settingStore.ts
-@@ -110,9 +110,9 @@ export type Settings = {
+@@ -110,8 +110,8 @@ export type Settings = {
  };
  
  const defaultSettings: Settings = {
 -  locale: 'en',
 -  locale_follow_system: true,
--  resolution: 720,
 +  locale: 'pt',
 +  locale_follow_system: false,
-+  resolution: 1080,
+   resolution: 720,
    render_engine: 'native',
    xhome_bitrate_mode: 'auto',
-   xhome_bitrate: 20,
 @@ -124,7 +124,7 @@ const defaultSettings: Settings = {
    enable_audio_control: false,
    enable_audio_rumble: false,
