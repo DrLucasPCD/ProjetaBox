@@ -547,10 +547,10 @@ index 8e21930..1806286 100644
      DEFAULT_THEME_PRIMARY_COLOR,
 diff --git a/src/common/projetabox.ts b/src/common/projetabox.ts
 new file mode 100644
-index 0000000..b58a6b3
+index 0000000..12344f8
 --- /dev/null
 +++ b/src/common/projetabox.ts
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,31 @@
 +export const PROJETABOX_AUTHOR_CREDIT = 'Desenvolvido por @DrLucasPCD';
 +export const PROJETABOX_VERSION = '1.0.5';
 +export const UPDATE_CHECK_EVENT = 'ProjetaBoxCheckForUpdates';
@@ -562,7 +562,7 @@ index 0000000..b58a6b3
 +  return {
 +    resolution: mode === 'fullHd' ? 1080 : 720,
 +    native_low_latency_decoder: experimental,
-+    ...(experimental
++    ...(mode !== 'compatible'
 +      ? {
 +          render_engine: 'native' as const,
 +          native_portrait_mode: false,
@@ -571,6 +571,16 @@ index 0000000..b58a6b3
 +        }
 +      : {}),
 +  };
++}
++
++export function shouldRecoverProjectorVideo(
++  isConsoleStream: boolean,
++  resolution: number,
++  firstFrames: number | null,
++  lastFrames: number | null,
++) {
++  return isConsoleStream && resolution >= 1080 &&
++    firstFrames === 0 && lastFrames === 0;
 +}
 diff --git a/src/common/settings/others.ts b/src/common/settings/others.ts
 index 4bbaee6..92ed5f1 100644
@@ -1514,7 +1524,7 @@ index 117d60c..e41846d 100644
      borderRadius: 18,
      marginBottom: 16,
 diff --git a/src/pages/Home.tsx b/src/pages/Home.tsx
-index 54d5001..5c825c0 100644
+index 54d5001..701188c 100644
 --- a/src/pages/Home.tsx
 +++ b/src/pages/Home.tsx
 @@ -4,20 +4,20 @@ import {
@@ -1749,7 +1759,7 @@ index 54d5001..5c825c0 100644
 +  const handleQuality = () => {
 +    Alert.alert(
 +      'Modo de vídeo',
-+      '720p é o modo compatível. Se o modo experimental ou o Full HD der tela preta, volte e escolha 720p compatível.',
++      '720p é o modo compatível. No Full HD, o app tenta voltar ao 720p se não conseguir decodificar vídeo.',
 +      [
 +        {text: '720p compatível', onPress: () => applyVideoMode('compatible')},
 +        {text: '720p menor atraso', onPress: () => applyVideoMode('lowLatency')},
@@ -2296,6 +2306,156 @@ index 54d5001..5c825c0 100644
    },
  });
  
+diff --git a/src/pages/NativeStream.tsx b/src/pages/NativeStream.tsx
+index 8997787..48bdb87 100644
+--- a/src/pages/NativeStream.tsx
++++ b/src/pages/NativeStream.tsx
+@@ -32,6 +32,10 @@ import {useTranslation} from 'react-i18next';
+ import webRTCClient from '../webrtc';
+ import {debugFactory} from '../utils/debug';
+ import {GAMEPAD_MAPING} from '../common';
++import {
++  projectorVideoSettings,
++  shouldRecoverProjectorVideo,
++} from '../common/projetabox';
+ import {XBOX_360_GAMEPAD_MAPING} from '../common/usbGamepadMaping';
+ import VirtualGamepad from '../components/VirtualGamepad';
+ import CustomVirtualGamepad from '../components/CustomVirtualGamepad';
+@@ -1923,8 +1927,15 @@ export function NativeStreamScreenBase({
+       setLoading(true);
+       setLoadingText(`${t('Connecting...')}`);
+ 
++      const preferredCodec =
++        _settings.codec ||
++        (route.params?.streamType !== 'cloud' &&
++        Number(_settings.resolution) >= 1080
++          ? 'video/H264-42e'
++          : '');
++
+       const setCodec = sdp => {
+-        const codec = _settings.codec;
++        const codec = preferredCodec;
+         const codecArr = codec.split('-');
+         const mimeType = codecArr[0]; // H264
+         const profiles = codecArr[1]; // ['4d'] 4d = high, 42e = mid, 420 = low
+@@ -2078,7 +2089,7 @@ export function NativeStreamScreenBase({
+           );
+           webrtcClient.createOffer().then(offer => {
+             // Set codec
+-            if (_settings.codec !== '') {
++            if (preferredCodec) {
+               offer.sdp = setCodec(offer.sdp);
+             }
+ 
+@@ -2596,6 +2607,75 @@ export function NativeStreamScreenBase({
+   );
+   handleExitRef.current = handleExit;
+ 
++  const isConsoleStream = route.params?.streamType !== 'cloud';
++  const projectorResolution = Number(settings.resolution);
++  const recoveringVideoRef = React.useRef(false);
++  const recoverProjectorVideo = React.useCallback(async () => {
++    if (isRequestExit.current || recoveringVideoRef.current) {
++      return;
++    }
++    recoveringVideoRef.current = true;
++    saveSettings({...getSettings(), ...projectorVideoSettings('compatible')});
++    ToastAndroid.show(
++      '720p compatível selecionado. Abra o jogo novamente.',
++      ToastAndroid.LONG,
++    );
++    await handleExitRef.current(false);
++  }, []);
++
++  React.useEffect(() => {
++    if (
++      portraitMode || !isConsoleStream || !(projectorResolution >= 1080) ||
++      connectState !== CONNECTED || !webrtcClient ||
++      isInPictureInPicture || isRecording || isExiting
++    ) {
++      return;
++    }
++
++    let cancelled = false;
++    let firstFrames: number | null = null;
++    let finalTimer: ReturnType<typeof setTimeout> | undefined;
++    const isCurrent = () =>
++      !cancelled && !isRequestExit.current && AppState.currentState === 'active' &&
++      activeWebrtcClientRef.current === webrtcClient;
++
++    const firstTimer = setTimeout(async () => {
++      if (!isCurrent()) {
++        return;
++      }
++      firstFrames = await webrtcClient.getDecodedVideoFrames();
++      if (!isCurrent() || firstFrames !== 0) {
++        return;
++      }
++      finalTimer = setTimeout(async () => {
++        if (!isCurrent()) {
++          return;
++        }
++        const lastFrames = await webrtcClient.getDecodedVideoFrames();
++        if (
++          isCurrent() &&
++          shouldRecoverProjectorVideo(
++            isConsoleStream, projectorResolution, firstFrames, lastFrames,
++          )
++        ) {
++          await recoverProjectorVideo();
++        }
++      }, 6000);
++    }, 6000);
++
++    return () => {
++      cancelled = true;
++      clearTimeout(firstTimer);
++      if (finalTimer !== undefined) {
++        clearTimeout(finalTimer);
++      }
++    };
++  }, [
++    connectState, isConsoleStream, isExiting, isInPictureInPicture, isRecording,
++    portraitMode, projectorResolution, recoverProjectorVideo, webrtcClient,
++  ]);
++
++
+   const handleCloseModal = React.useCallback(() => {
+     setShowModal(false);
+     GamepadManager.setCurrentScreen('stream');
+@@ -3109,6 +3189,12 @@ export function NativeStreamScreenBase({
+         });
+       }
+     }
++    if (isConsoleStream && projectorResolution >= 1080) {
++      items.push({
++        id: 'projectorCompatibleVideo',
++        title: 'Tela preta? Voltar para 720p',
++      });
++    }
+     items.push({
+       id: 'disconnect',
+       title: t('Disconnect'),
+@@ -3217,6 +3303,9 @@ export function NativeStreamScreenBase({
+       case 'saveSessionAndDisconnect':
+         pureStreamExit();
+         break;
++      case 'projectorCompatibleVideo':
++        await recoverProjectorVideo();
++        break;
+       case 'disconnect':
+         requestExit(false);
+         break;
+@@ -3234,6 +3323,9 @@ export function NativeStreamScreenBase({
+     openMicro,
+     openSendTextDialog,
+     portraitMode,
++    isConsoleStream,
++    projectorResolution,
++    recoverProjectorVideo,
+     requestExit,
+     pureStreamExit,
+     route.params?.streamType,
 diff --git a/src/pages/Settings.tsx b/src/pages/Settings.tsx
 index c734e0f..abb2b0a 100644
 --- a/src/pages/Settings.tsx
@@ -2569,6 +2729,40 @@ index 1e28128..cfdd58c 100644
 +
 +  return {version, apkUrl, apkName: APK_NAME};
 +}
+diff --git a/src/webrtc/index.ts b/src/webrtc/index.ts
+index 1dfb13e..e44abf3 100644
+--- a/src/webrtc/index.ts
++++ b/src/webrtc/index.ts
+@@ -562,6 +562,29 @@ class webRTCClient {
+     });
+   }
+ 
++  async getDecodedVideoFrames(): Promise<number | null> {
++    if (!this._webrtcClient) {
++      return null;
++    }
++    try {
++      const stats = await this._webrtcClient.getStats();
++      let frames: number | null = null;
++      stats.forEach((stat: any) => {
++        if (
++          stat.type === 'inbound-rtp' &&
++          (stat.kind === 'video' || stat.mediaType === 'video') &&
++          Number.isFinite(stat.framesDecoded) &&
++          stat.framesDecoded >= 0
++        ) {
++          frames = Math.max(frames ?? 0, stat.framesDecoded);
++        }
++      });
++      return frames;
++    } catch {
++      return null;
++    }
++  }
++
+   getStreamState() {
+     return new Promise(resove => {
+       const performances: any = {
 diff --git a/src/xal/msal.ts b/src/xal/msal.ts
 index 0e334b2..f0fed16 100644
 --- a/src/xal/msal.ts
